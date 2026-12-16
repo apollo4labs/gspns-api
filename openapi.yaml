@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: GSPNS / NSmart Public Transport API (Novi Sad)
-  version: "1.1.0"
+  version: "2.0.0"
   description: |
     Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP "Novi Sad")
     public transport network — the same API used by the **NSmart** mobile app
@@ -40,10 +40,20 @@ info:
     * `networkextended.php` ignores semantically different `action` values
       (`get_network`, `get_trips`, `get_schedule` return the same cities payload as
       `get_cities_extended`).
-    * `announcement.php` returns `[{"success":false,"code":3}]` for an unknown
-      `station_uid`.
-    * `ibfm=TM00000` means "all lines"; pass a line code (e.g. `7A`) to filter.
+    * The old realtime endpoint (`announcement.php`) is gone (HTTP 403).
     * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes.
+
+    ## 2026-12 API changes
+
+    * `GET /publicapi/v1/networkextended.php` (no parameters) and `POST` with a
+      form or JSON `action` parameter still work.
+    * `GET /publicapi/v1/networkextended.php?action=...` now returns `403 Forbidden`.
+    * `/publicapi/v1/announcement/announcement.php` now returns `403 Forbidden` (endpoint removed).
+    * The `rest_options/*` endpoints other than `android_login.php` now return `404` with body `[]`.
+    * `/api/api.php` responds with plain text `ERROR_MISSING_PARAMETERS`.
+    * New unified endpoint `/publicapi/v3/api.php` (POST, form-encoded body; the app also
+      repeats parameters in the query string) discovered in the NSmart 6.59 APK;
+      unauthenticated requests get `401 Unauthorized`.
 
   contact:
     name: Reverse-engineered for a university course
@@ -60,8 +70,6 @@ security:
 tags:
   - name: Network
     description: Static transport network (cities, stations, line pairs)
-  - name: Realtime
-    description: Live arrivals, vehicle positions and per-station predictions
   - name: Account
     description: Authentication and user account management
   - name: Wallet & Cards
@@ -79,7 +87,7 @@ paths:
         Returns every city served by the network, each with its station IDs, "pairs" (line
         pair IDs per station), default station, coordinates and country.
 
-        **Novi Sad** is city `id: 72` with `452` stations (default station `7`).
+        **Novi Sad** is city `id: 72` with `454` stations (default station `7`).
 
         ⚠️ The response body is ~1.2 MB and the server can corrupt/truncate it mid-stream —
         re-request on parse failure (see info section).
@@ -136,19 +144,13 @@ paths:
           $ref: "#/components/responses/Forbidden"
     get:
       tags: [Network]
-      summary: Get the transport network (GET variant)
+      summary: Get the transport network (GET variant, no parameters)
       description: |
-        Same as POST but with the action passed as a query parameter.
-        **Note:** as of September 2026 the server returned `403 Forbidden` for unauthenticated
-        GET requests without the API key; with the key it works. Kept for completeness.
+        Same as POST but without a request body.
+        **Note:** passing a query parameter (e.g. `action=...`) makes the
+        server return `403 Forbidden`; with no parameters it returns the
+        full network payload.
       operationId: getNetworkGet
-      parameters:
-        - name: action
-          in: query
-          required: true
-          schema:
-            type: string
-            default: get_cities_extended
       responses:
         "200":
           $ref: "#/components/responses/NetworkResponse"
@@ -156,74 +158,16 @@ paths:
           $ref: "#/components/responses/Forbidden"
   /publicapi/v1/announcement/announcement.php:
     get:
-      tags: [Realtime]
-      summary: Get live arrivals & vehicle positions for a station
+      deprecated: true
+      summary: Deprecated — returns 403 Forbidden
       description: |
-        Returns real-time departure/arrival predictions for every upcoming vehicle at the
-        given station. Each entry describes one approaching vehicle: seconds left until it
-        reaches the station, its current GPS position, how many stations away it is, the
-        garage (vehicle) number, and the full station sequence of its line.
-
-        Use `ibfm=TM00000` for all lines, or a specific line code (e.g. `7A`) to filter.
-      operationId: getStationAnnouncements
-      parameters:
-        - name: ibfm
-          in: query
-          description: Line filter. `TM00000` = all lines; otherwise a line code such as `7A` or `8`.
-          required: true
-          schema:
-            type: string
-            default: TM00000
-          example: TM00000
-        - name: station_uid
-          in: query
-          description: Station ID (see network endpoint for the full station list). E.g. 6532 = "Narodnog fronta-Šekspirova".
-          required: true
-          schema:
-            type: integer
-            minimum: 1
-          example: 6532
+        The server blocks this path (HTTP 403) as of the 2026-12 API change.
+        Live arrivals are no longer served via this endpoint; the NSmart app
+        uses the unified v3 endpoint (`/publicapi/v3/api.php`).
+      operationId: getStationAnnouncementsDeprecated
       responses:
-        "200":
-          description: |
-            Array of approaching vehicles with predictions.
-            For an unknown/invalid station_uid the server returns an error array
-            instead: `[{"success":false,"code":3}]`.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Announcement"
-              examples:
-                multiple-lines:
-                  summary: All lines at station 6532
-                  value:
-                    - seconds_left: 1670
-                      line_number: "7A"
-                      stations_gpsx: "45.2401130864"
-                      stations_gpsy: "19.8370251247"
-                      station_name: "Narodnog fronta-Šekspirova"
-                      actual_line_number: "7A"
-                      stations_between: 17
-                      garage_no: "1102"
-                      line_title: "NOVO NASELJE - ŽELEZNIČKA STANICA - FUTOŠKA PIJACA - LIMAN 4 - NOVO NASELJE"
-                      main_line_title: "NOVO NASELJE - ŽELEZNIČKA STANICA - FUTOŠKA PIJACA - LIMAN 4 - NOVO NASELJE"
-                      vehicles:
-                        - garageNo: "1102"
-                          lat: "45.24890660"
-                          lng: "19.79147330"
-                      all_stations:
-                        - id: 13219
-                          coordinates:
-                            latitude: "45.2481177952"
-                            longitude: "19.7860623227"
-                      station_uid: 6532
-                invalid-station:
-                  summary: Unknown station_uid (error envelope)
-                  value:
-                    - success: false
-                      code: 3
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /publicapi/v1/rest_options/android_login.php:
     post:
       tags: [Account]
@@ -301,30 +245,15 @@ paths:
   /publicapi/v1/rest_options/android_additional_options.php:
     post:
       tags: [Wallet & Cards]
-      summary: Additional card/ticket options
+      summary: Deprecated — returns 404
       description: |
-        Dispatcher for extra options (prepaid cards, additional settings). Observed to
-        return `[]` for unknown `action` values. Real action verbs are embedded in the
-        NSmart APK (card types, existing NFC/paper cards, online QR codes…).
-      operationId: additionalOptions
-      requestBody:
-        required: true
-        content:
-          application/x-www-form-urlencoded:
-            schema:
-              type: object
-              required: [action]
-              properties:
-                action:
-                  type: string
-                  description: Option action verb.
-            examples:
-              default:
-                value:
-                  action: get_card_types
+        The server no longer routes this path; requests get HTTP 404
+        with an empty JSON array body. The NSmart app uses the unified
+        v3 endpoint (`/publicapi/v3/api.php`).
+      operationId: additionalOptionsDeprecated
       responses:
-        "200":
-          description: Options payload (array of objects)
+        "404":
+          description: Not Found
           content:
             application/json:
               schema:
@@ -334,26 +263,15 @@ paths:
   /publicapi/v1/rest_options/android_additional_settings.php:
     post:
       tags: [Wallet & Cards]
-      summary: Additional settings
-      description: Dispatcher for additional user/operator settings. Returns `[]` for unknown actions.
-      operationId: additionalSettings
-      requestBody:
-        required: true
-        content:
-          application/x-www-form-urlencoded:
-            schema:
-              type: object
-              required: [action]
-              properties:
-                action:
-                  type: string
-            examples:
-              default:
-                value:
-                  action: get_settings
+      summary: Deprecated — returns 404
+      description: |
+        The server no longer routes this path; requests get HTTP 404
+        with an empty JSON array body. The NSmart app uses the unified
+        v3 endpoint (`/publicapi/v3/api.php`).
+      operationId: additionalSettingsDeprecated
       responses:
-        "200":
-          description: Settings payload
+        "404":
+          description: Not Found
           content:
             application/json:
               schema:
@@ -363,90 +281,51 @@ paths:
   /publicapi/v1/rest_options/android_allsecure.php:
     post:
       tags: [Payments]
-      summary: AllSecure payment operations
+      summary: Deprecated — returns 404
       description: |
-        Payment gateway (AllSecure / Credorax) integration used for card payments,
-        tokenization and validation. Class names in the APK: `AllSecureValidationApi`,
-        `AllSecureFinalizeApi`, `AllSecureCheckStatusApi`.
-      operationId: allsecurePayment
-      requestBody:
-        required: true
-        content:
-          application/x-www-form-urlencoded:
-            schema:
-              type: object
-              required: [action]
-              properties:
-                action:
-                  type: string
-                  description: e.g. validate, finalize, check_status
-            examples:
-              default:
-                value:
-                  action: check_status
+        The server no longer routes this path; requests get HTTP 404
+        with an empty JSON array body. The NSmart app uses the unified
+        v3 endpoint (`/publicapi/v3/api.php`).
+      operationId: allsecurePaymentDeprecated
       responses:
-        "200":
-          description: Payment status payload
+        "404":
+          description: Not Found
           content:
             application/json:
               schema:
-                type: object
-              example:
-                success: true
+                type: array
+                items: {}
+              example: []
   /publicapi/v1/rest_options/android_add_or_connect_card.php:
     post:
       tags: [Wallet & Cards]
-      summary: Add or connect a transport card
-      description: Attaches a physical NFC card or prepaid card to the user's account.
-      operationId: addOrConnectCard
-      requestBody:
-        required: true
-        content:
-          application/x-www-form-urlencoded:
-            schema:
-              type: object
-              required: [action]
-              properties:
-                action:
-                  type: string
-                card_uid:
-                  type: string
-                  description: UID of the physical card being connected.
-            examples:
-              default:
-                value:
-                  action: connect_card
-                  card_uid: "0490A1B2C3"
+      summary: Deprecated — returns 404
+      description: |
+        The server no longer routes this path; requests get HTTP 404
+        with an empty JSON array body. The NSmart app uses the unified
+        v3 endpoint (`/publicapi/v3/api.php`).
+      operationId: addOrConnectCardDeprecated
       responses:
-        "200":
-          description: Result of the card operation
+        "404":
+          description: Not Found
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiStatus"
+                type: array
+                items: {}
+              example: []
   /publicapi/v1/rest_options/android_prepaid_cards_log_online.php:
     post:
       tags: [Wallet & Cards]
-      summary: Prepaid card online log
-      description: Uploads or fetches the online log of prepaid card usage.
-      operationId: prepaidCardsLog
-      requestBody:
-        required: true
-        content:
-          application/x-www-form-urlencoded:
-            schema:
-              type: object
-              required: [action]
-              properties:
-                action:
-                  type: string
-            examples:
-              default:
-                value:
-                  action: get_log
+      summary: Deprecated — returns 404
+      description: |
+        The server no longer routes this path; requests get HTTP 404
+        with an empty JSON array body. The NSmart app uses the unified
+        v3 endpoint (`/publicapi/v3/api.php`).
+      operationId: prepaidCardsLogDeprecated
       responses:
-        "200":
-          description: Prepaid card log entries
+        "404":
+          description: Not Found
           content:
             application/json:
               schema:
@@ -459,8 +338,8 @@ paths:
       summary: Generic internal API dispatcher
       description: |
         Legacy/generic dispatcher. Responds with plain text `ERROR_MISSING_PARAMETERS`
-        when the `ACTION` parameter is missing. Behaviour with valid actions is unknown —
-        this endpoint is used by the web front-end.
+        for all observed requests (with or without the `ACTION` parameter).
+        Behaviour with valid actions is unknown.
       operationId: legacyApi
       requestBody:
         required: true
@@ -491,6 +370,99 @@ paths:
               schema:
                 type: string
               example: ERROR_MISSING_PARAMETERS
+  /publicapi/v3/api.php:
+    post:
+      tags: [Network]
+      summary: Unified NSmart API dispatcher (v3)
+      description: |
+        Single endpoint used by the NSmart app (6.59+). All API calls are
+        routed here as **POST** requests with an
+        `application/x-www-form-urlencoded` body (the APK's Retrofit
+        interfaces are form-encoded POSTs: `Content-Type:
+        application/x-www-form-urlencoded` plus the static
+        `X-Api-Authentication` key). Some manual call sites in the APK
+        additionally repeat the same parameters in the URL query string.
+        Recovered by decompiling the NSmart APK; not yet usable from
+        outside because unauthenticated requests are rejected with
+        `401 Unauthorized`.
+        Known action verbs include: get_cities_extended,
+        get_cities_extended_zip, get_timetable, get_timetable_for_stations,
+        get_user_info, get_user_live_address, get_favourite_stations,
+        get_user_credit_cards, get_news, get_surveys, get_votings,
+        get_articles_for_sale, get_allsecure_info, get_relation_stations,
+        get_passenger_line_json_data, get_gtfs_alerts,
+        validate_transaction, finalize_transaction, and realtime actions
+        (data_bulletin, line_route, route_insight) which send an
+        encrypted `base` parameter.
+        Some operations require an `X-API-INTEGRITY` header (App Check /
+        Play Integrity token) in addition to the static
+        `X-Api-Authentication` key, and some require a valid `session_id`.
+      operationId: v3ApiDispatcher
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action:
+                  type: string
+                  description: Action verb selecting the operation.
+                  example: get_timetable_for_stations
+                session_id:
+                  type: string
+                  description: Session identifier obtained after login (required for user-scoped actions).
+                ibfm:
+                  type: string
+                  description: Operator/company code (e.g. `TM000001`).
+                base:
+                  type: string
+                  description: Encrypted payload used by realtime actions (data_bulletin, line_route).
+                station_id:
+                  type: integer
+                station_uid:
+                  type: integer
+                line_number:
+                  type: string
+                line_number_for_display:
+                  type: string
+                date:
+                  type: string
+                time:
+                  type: string
+                direction_id_for_display:
+                  type: string
+                start_station_id:
+                  type: integer
+                station_from:
+                  type: integer
+                station_to:
+                  type: integer
+                version:
+                  type: string
+            examples:
+              timetable:
+                value:
+                  action: get_timetable_for_stations
+                  session_id: SESSION_ID
+              realtime:
+                summary: Realtime bulletin (encrypted base payload)
+                value:
+                  action: data_bulletin
+                  base: ENCRYPTED_PAYLOAD
+                  session_id: SESSION_ID
+      responses:
+        "401":
+          description: Unauthorized — X-API-Integrity token and/or valid session required.
+        "200":
+          description: Action-dependent payload.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: array
+                  - type: object
 components:
   securitySchemes:
     ApiKeyAuth:
@@ -572,99 +544,6 @@ components:
             - type: number
             - type: string
           example: 19.8335496
-    Announcement:
-      type: object
-      description: Real-time prediction for one approaching vehicle at a station.
-      required:
-        - seconds_left
-        - line_number
-        - station_name
-        - actual_line_number
-        - stations_between
-        - garage_no
-        - line_title
-        - main_line_title
-        - vehicles
-        - all_stations
-      properties:
-        seconds_left:
-          type: integer
-          description: Estimated seconds until the vehicle reaches this station.
-          example: 1670
-        line_number:
-          type: string
-          description: Line code of the approaching vehicle.
-          example: "7A"
-        stations_gpsx:
-          type: string
-          description: Station latitude as string.
-          example: "45.2401130864"
-        stations_gpsy:
-          type: string
-          description: Station longitude as string.
-          example: "19.8370251247"
-        station_name:
-          type: string
-          description: Name of the queried station.
-          example: "Narodnog fronta-Šekspirova"
-        actual_line_number:
-          type: string
-          description: Effective line code (same as line_number in practice).
-          example: "7A"
-        stations_between:
-          type: integer
-          description: Number of stations between the vehicle's current position and this station.
-          example: 17
-        garage_no:
-          type: string
-          description: Physical vehicle (garage) number.
-          example: "1102"
-        line_title:
-          type: string
-          description: Full route description of the line.
-          example: "NOVO NASELJE - ŽELEZNIČKA STANICA - FUTOŠKA PIJACA - LIMAN 4 - NOVO NASELJE"
-        main_line_title:
-          type: string
-          description: Main/alternate route description.
-          example: "NOVO NASELJE - ŽELEZNIČKA STANICA - FUTOŠKA PIJACA - LIMAN 4 - NOVO NASELJE"
-        vehicles:
-          type: array
-          description: Live GPS positions of vehicles on this trip (usually one).
-          items:
-            $ref: "#/components/schemas/VehiclePosition"
-        all_stations:
-          type: array
-          description: Complete ordered station sequence of the line with coordinates.
-          items:
-            type: object
-            required: [id, coordinates]
-            properties:
-              id:
-                type: integer
-                example: 13219
-              coordinates:
-                $ref: "#/components/schemas/Coordinates"
-        station_uid:
-          type: integer
-          description: The queried station ID.
-          example: 6532
-    VehiclePosition:
-      type: object
-      description: Live GPS position of a vehicle.
-      required: [garageNo, lat, lng]
-      properties:
-        garageNo:
-          type: string
-          description: Vehicle/garage number.
-          example: "1102"
-        lat:
-          type: string
-          description: Latitude as string.
-          example: "45.24890660"
-        lng:
-          type: string
-          description: Longitude as string.
-          example: "19.79147330"
     ApiStatus:
       type: object
       description: Generic dispatcher status envelope.
@@ -691,17 +570,6 @@ components:
                 type: array
                 items:
                   $ref: "#/components/schemas/City"
-    AnnouncementError:
-      description: Unknown station or no data
-      content:
-        application/json:
-          schema:
-            type: array
-            items:
-              $ref: "#/components/schemas/ApiStatus"
-          example:
-            - success: false
-              code: 3
     Forbidden:
       description: Missing/invalid API key or unauthenticated request
       content:

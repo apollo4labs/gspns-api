@@ -31,9 +31,8 @@ reverse-engineered it:
 * 🖥️ included a **Swagger UI** page so you can browse and test the API in your browser
 * 📚 wrote a **step-by-step tutorial** (`TUTORIAL.md`) with real examples
 
-> **What you can do with it:** query the full network (cities → stations → routes),
-> get **live bus positions and arrival ETAs** for any station, and inspect the ticketing
-> backend — all from a simple `curl` call.
+> **What you can do with it:** query the full network (cities → stations → routes
+> and lines), and inspect the ticketing backend — all from a simple `curl` call.
 
 ---
 
@@ -72,12 +71,18 @@ need an internet connection for the UI itself — `openapi.yaml` is fully local.
 ### 2. Make your first call
 
 ```bash
-# Live arrivals at station 6532 ("Narodnog fronta-Šekspirova"), all lines
-curl 'https://online.nsmart.rs/publicapi/v1/announcement/announcement.php?ibfm=TM00000&station_uid=6532' \
-  -H 'X-Api-Authentication: 4670f468049bbee2260'
+# Full static network (no parameters — the server rejects query parameters with 403)
+curl -s 'https://online.nsmart.rs/publicapi/v1/networkextended.php' \
+  -H 'X-Api-Authentication: 4670f468049bbee2260' \
+  | python3 -c 'import json,sys; d=json.load(sys.stdin); print(len(d["cities"]),"cities,",len(d["stations"]),"stations,",len(d["lines"]),"lines")'
 ```
 
-That's it — you'll get real-time buses with GPS positions and ETAs. 🎉
+That's it — you'll get the full network (cities, stations, lines). 🎉
+
+> ⚠️ The old realtime endpoint (`/publicapi/v1/announcement/announcement.php`)
+> now returns `403 Forbidden`. Live arrivals are no longer available from
+> this API (the NSmart app uses a new unified v3 endpoint
+> `/publicapi/v3/api.php`).
 
 ---
 
@@ -99,55 +104,35 @@ not a secret. All endpoints in this repo include it in their OpenAPI `security` 
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| `POST` | `/publicapi/v1/networkextended.php` | Full static network: cities, stations, line pairs |
-| `GET` | `/publicapi/v1/announcement/announcement.php` | ⭐ **Live arrivals & vehicle GPS** per station |
+| `GET`/`POST` | `/publicapi/v1/networkextended.php` | Full static network: cities, stations, line pairs (GET with no params; POST with form/JSON `action`) |
+| *deprecated* | `/publicapi/v1/announcement/announcement.php` | ⚠️ Returns `403 Forbidden` (removed) |
 | `POST` | `/publicapi/v1/rest_options/android_login.php` | Account actions (login, register, …) |
-| `POST` | `/publicapi/v1/rest_options/android_additional_options.php` | Card / ticket options |
-| `POST` | `/publicapi/v1/rest_options/android_additional_settings.php` | User settings |
-| `POST` | `/publicapi/v1/rest_options/android_allsecure.php` | Payment gateway (AllSecure) |
-| `POST` | `/publicapi/v1/rest_options/android_add_or_connect_card.php` | Connect a physical card |
-| `POST` | `/publicapi/v1/rest_options/android_prepaid_cards_log_online.php` | Prepaid card logs |
-| `POST` | `/api/api.php` | Legacy generic dispatcher |
+| *removed* | `/publicapi/v1/rest_options/android_additional_options.php` | Returns `404` |
+| *removed* | `/publicapi/v1/rest_options/android_additional_settings.php` | Returns `404` |
+| *removed* | `/publicapi/v1/rest_options/android_allsecure.php` | Returns `404` |
+| *removed* | `/publicapi/v1/rest_options/android_add_or_connect_card.php` | Returns `404` |
+| *removed* | `/publicapi/v1/rest_options/android_prepaid_cards_log_online.php` | Returns `404` |
+| `POST` | `/api/api.php` | Legacy generic dispatcher (returns plain-text `ERROR_MISSING_PARAMETERS`) |
+| `POST` | `/publicapi/v3/api.php` | ⭐ New unified dispatcher (from the NSmart 6.59 APK; requires `X-API-Integrity` for some operations) |
 
-The two that matter for transport data are **`networkextended.php`** (static) and
-**`announcement.php`** (realtime).
+The endpoint that matters for transport data is **`networkextended.php`** (static).
+The realtime endpoint was removed; the NSmart app now calls the unified
+`/publicapi/v3/api.php` endpoint.
 
 ---
 
 ## 💡 Core concepts
 
-* **City** — a municipality in the network. **Novi Sad = id `72`**, 452 stations.
-* **Station** — a bus stop with a numeric `station_uid` (e.g. `6532`).
-* **Pair** — a line-pair ID used for route reconstruction (one per station per direction).
-* **`ibfm`** — the line filter: `TM00000` = all lines, `7A` = only line 7A.
-* **Announcement** — one approaching vehicle: ETA in seconds, GPS position, route title,
-  full station sequence with coordinates.
+* **City** — a municipality in the network. **Novi Sad = id `72`**, 454 stations.
+* **Station** — a bus stop with a numeric `id` (e.g. `6532`) and coordinates.
+* **Line** — a bus line, identified by its display code (e.g. `7A`); each line has an
+  ordered station list (`all_stations[]`) and a title.
 
 ---
 
 ## 🧪 Example calls
 
-### Live arrivals at a station
-
-```bash
-curl -s 'https://online.nsmart.rs/publicapi/v1/announcement/announcement.php?ibfm=TM00000&station_uid=6532' \
-  -H 'X-Api-Authentication: 4670f468049bbee2260'
-```
-
-```json
-[{
-  "seconds_left": 1670,
-  "line_number": "7A",
-  "station_name": "Narodnog fronta-Šekspirova",
-  "stations_between": 17,
-  "garage_no": "1102",
-  "line_title": "NOVO NASELJE - ŽELEZNIČKA STANICA - FUTOŠKA PIJACA - LIMAN 4 - NOVO NASELJE",
-  "vehicles": [{"garageNo": "1102", "lat": "45.24890660", "lng": "19.79147330"}],
-  "all_stations": [{"id": 13219, "coordinates": {"latitude": "45.2481177952", "longitude": "19.7860623227"}}]
-}]
-```
-
-### Full network (cities & stations)
+### Full network (cities, stations, lines)
 
 ```bash
 curl -s -X POST 'https://online.nsmart.rs/publicapi/v1/networkextended.php' \
@@ -156,11 +141,12 @@ curl -s -X POST 'https://online.nsmart.rs/publicapi/v1/networkextended.php' \
   -d '{"action":"get_cities_extended"}'
 ```
 
-### Filter by a single line
+### Find stations / lines near a point (from the network payload)
 
 ```bash
-curl -s 'https://online.nsmart.rs/publicapi/v1/announcement/announcement.php?ibfm=7A&station_uid=6532' \
-  -H 'X-Api-Authentication: 4670f468049bbee2260'
+curl -s 'https://online.nsmart.rs/publicapi/v1/networkextended.php' \
+  -H 'X-Api-Authentication: 4670f468049bbee2260' \
+  | python3 -c 'import json,sys; net=json.load(sys.stdin); stations=[s for s in net["stations"] if abs(s["coordinates"]["latitude"]-45.25518)<0.02]; print(json.dumps(stations[:5], ensure_ascii=False, indent=1))'
 ```
 
 More examples (Python, Node.js, JavaScript fetch) in the [tutorial](TUTORIAL.md) and
@@ -177,11 +163,16 @@ More examples (Python, Node.js, JavaScript fetch) in the [tutorial](TUTORIAL.md)
 2. **`action` values are loose.** `get_cities_extended`, `get_network`, `get_trips` and
    `get_schedule` all return the same cities payload.
 3. **Unknown station IDs** return `[{"success":false,"code":3}]` — not a 404.
-4. **Coordinates arrive as strings** (`"45.24890660"`) in announcements, but as numbers in
-   the network payload. Cast defensively (`parseFloat` / `float()`).
+4. **Coordinates arrive as strings** in the station data, but numbers inside nested
+   objects in some payloads. Cast defensively (`parseFloat` / `float()`).
 5. **Missing `action`** on the `rest_options/*` dispatchers returns a plain-text Serbian
    error (`POTREBAN JE PARAMETAR ACTION`), not JSON.
-6. **Registration is disabled** for JGSP Novi Sad: `action=register` →
+6. **`GET /publicapi/v1/networkextended.php?action=...`** returns `403 Forbidden` —
+   the working GET variant takes no parameters.
+7. **Realtime endpoints are gone:** `/publicapi/v1/announcement/announcement.php`
+   returns `403`; the NSmart app uses `/publicapi/v3/api.php`
+   (requires an `X-API-Integrity` App Check token for some operations).
+8. **Registration is disabled** for JGSP Novi Sad: `action=register` →
    `{"success":false,"msg":"SIGNUP_FORM_NOT_CONFIGURED"}`.
 
 ---
