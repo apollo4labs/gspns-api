@@ -1,5 +1,8 @@
 # Data notes: working with the network and live payloads
 
+> ⚠️ **December 2026:** `announcement.php` now returns `403 Forbidden`. The "Live arrivals" section
+> and other mentions of it below are kept for reference only.
+
 Things learned while building a real client (a trip planner and live station map for Novi Sad)
 on top of `networkextended.php` and `announcement.php`. Everything here was checked against
 the live API in September 2026; counts are a snapshot and will drift.

@@ -4,6 +4,14 @@
 
 ![OpenAPI](https://img.shields.io/badge/OpenAPI-3.0.3-6BA81E)
 
+> ⚠️ **API changed (Dec 2026):** the old realtime endpoint
+> `/publicapi/v1/announcement/announcement.php` now returns `403 Forbidden`,
+> and the `rest_options/*` endpoints (except `android_login.php`) return
+> `404`. The **static network** endpoint still works:
+> `GET /publicapi/v1/networkextended.php` (no parameters). The NSmart app
+> now uses a new unified endpoint `/publicapi/v3/api.php`
+> (see `openapi.yaml`).
+
 ---
 
 ## Table of contents
@@ -11,7 +19,7 @@
 1. [Before you start](#1-before-you-start)
 2. [The data model](#2-the-data-model)
 3. [Tutorial 1 — Your first request (curl)](#3-tutorial-1--your-first-request-curl)
-4. [Tutorial 2 — Find every bus near you (Python)](#4-tutorial-2--find-every-bus-near-you-python)
+4. [Tutorial 2 — Find stations near you (Python)](#4-tutorial-2--find-stations-near-you-python)
 5. [Tutorial 3 — Build a line & station map (Python)](#5-tutorial-3--build-a-line--station-map-python)
 6. [Tutorial 4 — JavaScript / Node.js](#6-tutorial-4--javascript--nodejs)
 7. [Error handling & gotchas](#7-error-handling--gotchas)
@@ -38,25 +46,14 @@ X-Api-Authentication: 4670f468049bbee2260
 
 ## 2. The data model
 
-The whole network is a four-level hierarchy:
+The whole network is available from the network endpoint as one JSON document:
 
 ```
-City (e.g. Novi Sad, id 72)
- └── stations[]        (452 station IDs)
-      └── pairs[]      (line-pair IDs, route reconstruction)
-```
-
-And the *realtime* picture is per-station:
-
-```
-Station (station_uid)
- └── Announcement[]    (one per approaching vehicle)
-      ├── seconds_left      → ETA in seconds
-      ├── line_number       → "7A", "8", "24"…
-      ├── stations_between  → stops away
-      ├── garage_no         → physical bus number
-      ├── vehicles[]        → live GPS {garageNo, lat, lng}
-      └── all_stations[]    → full station sequence w/ coordinates
+{
+  "cities":   [ { id, name, default_station, stations[], pairs[], ... } ],
+  "stations": [ { id, name, coordinates: {latitude, longitude} } ],
+  "lines":    [ { id, line_number, line_title, all_stations[] } ]
+}
 ```
 
 **Key IDs you'll want to remember:**
@@ -66,68 +63,48 @@ Station (station_uid)
 | Novi Sad city | `72` |
 | Novi Sad default station | `7` |
 | "Narodnog fronta-Šekspirova" station | `6532` |
-| `ibfm` value for "all lines" | `TM00000` |
+| A line code (display form) | `7A` |
 
 ---
 
 ## 3. Tutorial 1 — Your first request (curl)
 
-Open a terminal and run:
+Open a terminal and run (no parameters — the server rejects query parameters with 403):
 
 ```bash
-curl -s 'https://online.nsmart.rs/publicapi/v1/announcement/announcement.php?ibfm=TM00000&station_uid=6532' \
-  -H 'X-Api-Authentication: 4670f468049bbee2260'
-```
-
-You'll get a JSON array — one object per oncoming bus. Let's pretty-print it:
-
-```bash
-curl -s 'https://online.nsmart.rs/publicapi/v1/announcement/announcement.php?ibfm=TM00000&station_uid=6532' \
+curl -s 'https://online.nsmart.rs/publicapi/v1/networkextended.php' \
   -H 'X-Api-Authentication: 4670f468049bbee2260' \
-  | python3 -m json.tool
+  | python3 -m json.tool > /tmp/network.json
 ```
 
-Look at one entry:
+You'll get the full network: cities, stations (with coordinates) and lines.
 
-```json
-{
-  "seconds_left": 1670,
-  "line_number": "7A",
-  "station_name": "Narodnog fronta-Šekspirova",
-  "stations_between": 17,
-  "garage_no": "1102",
-  "vehicles": [
-    { "garageNo": "1102", "lat": "45.24890660", "lng": "19.79147330" }
-  ]
-}
-```
-
-✅ **You just did real-time transit tracking.** That bus `1102` on line `7A` will be at
-your stop in ~28 minutes (1670 s), and it's currently at `45.2489, 19.7914`.
+✅ **You just got the static transport network.** ⚠️ The old realtime endpoint
+(`/publicapi/v1/announcement/announcement.php`) is dead (403) — live vehicle
+positions and ETAs are no longer available from this API.
 
 ---
 
-## 4. Tutorial 2 — Find every bus near you (Python)
+## 4. Tutorial 2 — Find stations near you (Python)
 
-Let's find all vehicles within a radius of a given GPS point. No third-party packages —
-just the standard library.
+Let's find all stations within a radius of a given GPS point. No third-party
+packages — just the standard library.
 
 ```python
 #!/usr/bin/env python3
-"""Find every GSPNS bus within `radius_km` of a point."""
+"""Find every station within `radius_km` of a point."""
 import json
 import math
 import urllib.request
 
 API_KEY = "4670f468049bbee2260"
 BASE = "https://online.nsmart.rs"
-# A central Novi Sad station (Uspenska / Pozorišni trg area)
-STATION_UID = 7
 
 
-def fetch(url):
-    req = urllib.request.Request(url, headers={"X-Api-Authentication": API_KEY})
-    with urllib.request.urlopen(req, timeout=15) as resp:
+def fetch_network():
+    req = urllib.request.Request(f"{BASE}/publicapi/v1/networkextended.php",
+                                 headers={"X-Api-Authentication": API_KEY})
+    with urllib.request.urlopen(req, timeout=60) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
@@ -142,126 +119,117 @@ def haversine_km(lat1, lon1, lat2, lon2):
 
 def main():
     radius_km = 2.0
-    url = f"{BASE}/publicapi/v1/announcement/announcement.php?ibfm=TM00000&station_uid={STATION_UID}"
-    announcements = fetch(url)
+    lat0, lon0 = 45.25518, 19.84197  # Novi Sad center
+    net = fetch_network()
+    stations = net["stations"]
 
-    print(f"{'line':<5} {'bus':<6} {'eta_min':<8} {'dist_km':<8} lat/lng")
+    print(f"{'id':<8} {'name':<40} {'dist_km':>8}")
     print("-" * 60)
-    for a in announcements:
-        for v in a.get("vehicles", []):
-            lat, lng = float(v["lat"]), float(v["lng"])
-            dist = haversine_km(45.25518, 19.84197, lat, lng)  # station coordinates
-            print(f"{a['line_number']:<5} {v['garageNo']:<6} "
-                  f"{a['seconds_left'] / 60:>6.1f}    {dist:>6.2f}    {lat:.5f},{lng:.5f}")
+    for s in stations:
+        c = s["coordinates"]
+        lat, lon = float(c["latitude"]), float(c["longitude"])
+        dist = haversine_km(lat0, lon0, lat, lon)
+        if dist <= radius_km:
+            print(f"{s['id']:<8} {s['name']:<40} {dist:>7.2f}")
 
 
 if __name__ == "__main__":
     main()
 ```
 
-Save as `nearby_buses.py` and run:
+Save as `nearby_stations.py` and run:
 
 ```bash
-python3 nearby_buses.py
+python3 nearby_stations.py
 ```
-
-```
-line  bus    eta_min  dist_km  lat/lng
-------------------------------------------------------------
-8     1143      8.0     1.02    45.23934,19.84805
-7A    1102     28.0     3.81    45.24891,19.79147
-...
-```
-
-> 💡 **Note:** `stations_gpsx` / `stations_gpsy` in the response give you the *station's*
-> coordinates, so you can compute each bus's distance from the stop properly.
 
 ---
 
 ## 5. Tutorial 3 — Build a line & station map (Python)
 
-The network endpoint gives you every city and station ID. Combine it with the
-announcement endpoint (which returns station coordinates) to build a live map.
+The network endpoint includes line data: each line has its ordered station IDs
+(`all_stations[]`) and a title. Combine with the station list to build a
+GeoJSON LineString per line.
 
 ```python
 #!/usr/bin/env python3
 """Dump a line's full route (station order + coordinates) as GeoJSON."""
 import json
+import sys
 import urllib.request
 
 API_KEY = "4670f468049bbee2260"
 BASE = "https://online.nsmart.rs"
 
 
-def fetch(url, body=None):
-    data = json.dumps(body).encode() if body else None
-    req = urllib.request.Request(
-        url, data=data,
-        headers={"X-Api-Authentication": API_KEY, "Content-Type": "application/json"},
-    )
-    with urllib.request.urlopen(req, timeout=30) as resp:
+def fetch_network():
+    req = urllib.request.Request(f"{BASE}/publicapi/v1/networkextended.php",
+                                 headers={"X-Api-Authentication": API_KEY})
+    with urllib.request.urlopen(req, timeout=60) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def get_line_route(line: str, station_uid: int) -> dict:
-    url = f"{BASE}/publicapi/v1/announcement/announcement.php?ibfm={line}&station_uid={station_uid}"
-    anns = fetch(url)
-    if not anns:
-        raise SystemExit(f"No data for line {line} at station {station_uid}")
-    a = anns[0]
-    coords = [
-        [float(st["coordinates"]["longitude"]), float(st["coordinates"]["latitude"])]
-        for st in a["all_stations"]
-    ]
+def get_line_route(line: str) -> dict:
+    net = fetch_network()
+    stations = {s["id"]: s for s in net["stations"]}
+    matches = [l for l in net["lines"] if l.get("line_number_for_display") == line]
+    if not matches:
+        raise SystemExit(f"No line with display number {line}")
+    l = matches[0]
+    coords = []
+    for sid in l["all_stations"]:
+        s = stations[int(sid)]
+        c = s["coordinates"]
+        coords.append([float(c["longitude"]), float(c["latitude"])])
     return {
         "type": "Feature",
-        "properties": {"line": a["line_number"], "title": a["line_title"]},
+        "properties": {"line": l["line_number"], "title": l["line_title"]},
         "geometry": {"type": "LineString", "coordinates": coords},
     }
 
 
 if __name__ == "__main__":
-    route = get_line_route("7A", 6532)
-    with open("line_7A.geojson", "w") as f:
+    line = sys.argv[1] if len(sys.argv) > 1 else "7A"
+    route = get_line_route(line)
+    out = f"line_{line}.geojson"
+    with open(out, "w") as f:
         json.dump(route, f, ensure_ascii=False, indent=2)
-    print(f"Saved route with {len(route['geometry']['coordinates'])} stops "
-          f"→ line_7A.geojson (drag into https://geojson.io)")
+    print(f"Saved {len(route['geometry']['coordinates'])} stops → {out}")
 ```
 
-Run it, then drop the file into [geojson.io](https://geojson.io) — you'll see line 7A
-drawn across Novi Sad on a map. 🗺️
+Run it, then drop the file into [geojson.io](https://geojson.io) — you'll see the
+line drawn across Novi Sad. 🗺️
 
 ---
 
 ## 6. Tutorial 4 — JavaScript / Node.js
 
-Same thing in Node.js (18+, has global `fetch`):
+Same thing in Node.js (18+, global `fetch`):
 
 ```javascript
 const API_KEY = "4670f468049bbee2260";
 const BASE = "https://online.nsmart.rs";
 
-async function getArrivals(stationUid, line = "TM00000") {
-  const url = `${BASE}/publicapi/v1/announcement/announcement.php?ibfm=${line}&station_uid=${stationUid}`;
-  const res = await fetch(url, { headers: { "X-Api-Authentication": API_KEY } });
+async function getNetwork() {
+  const res = await fetch(`${BASE}/publicapi/v1/networkextended.php`, {
+    headers: { "X-Api-Authentication": API_KEY },
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
 
-const arrivals = await getArrivals(6532, "7A");
-for (const a of arrivals) {
-  const etaMin = (a.seconds_left / 60).toFixed(1);
-  console.log(`Line ${a.line_number} · bus ${a.garage_no} · ETA ${etaMin} min · ${a.station_name}`);
-}
+const net = await getNetwork();
+console.log(`cities: ${net.cities.length}, stations: ${net.stations.length}, lines: ${net.lines.length}`);
 ```
 
 Or in the browser:
 
 ```javascript
-fetch("https://online.nsmart.rs/publicapi/v1/announcement/announcement.php?ibfm=TM00000&station_uid=7", {
+fetch("https://online.nsmart.rs/publicapi/v1/networkextended.php", {
   headers: { "X-Api-Authentication": "4670f468049bbee2260" }
 })
   .then(r => r.json())
-  .then(console.log);
+  .then(net => console.log(`cities: ${net.cities.length}, stations: ${net.stations.length}, lines: ${net.lines.length}`));
 ```
 
 > ⚠️ **Browser CORS note:** if you test from `file://` or a random origin and get a CORS
@@ -274,11 +242,12 @@ fetch("https://online.nsmart.rs/publicapi/v1/announcement/announcement.php?ibfm=
 
 | Situation | What you get |
 |---|---|
-| Unknown `station_uid` | `[{"success":false,"code":3}]` (HTTP 200!) |
-| Missing `action` on dispatchers | Plain text `POTREBAN JE PARAMETAR ACTION` |
+| Missing `action` on `rest_options/*` dispatchers | Plain text `POTREBAN JE PARAMETAR ACTION` (`android_login.php`) |
 | Missing `ACTION` on `/api/api.php` | Plain text `ERROR_MISSING_PARAMETERS` |
 | Registration (`action=register`) | `{"success":false,"msg":"SIGNUP_FORM_NOT_CONFIGURED"}` |
-| Unauthenticated `GET` on network endpoint | HTTP 403 |
+| `GET /publicapi/v1/networkextended.php?action=...` | HTTP 403 |
+| `GET /publicapi/v1/announcement/announcement.php?…` | HTTP 403 (endpoint removed) |
+| Other `rest_options/*` (e.g. `android_allsecure.php`) | HTTP 404 with body `[]` |
 | Huge network payload | ⚠️ Server may **corrupt/truncate** mid-stream — retry until JSON parses |
 
 **Golden rules:**
@@ -286,9 +255,7 @@ fetch("https://online.nsmart.rs/publicapi/v1/announcement/announcement.php?ibfm=
 1. Wrap every parse in try/catch and **retry** `networkextended.php` on failure — the
    official app does exactly this.
 2. Always cast coordinates: `float(lat)` — they arrive as **strings**.
-3. `seconds_left` is seconds; divide by 60 for minutes.
-4. `ibfm=TM00000` means *all lines*. Use a specific code (`7A`, `24`, …) to filter.
-5. Don't hammer the API. It's undocumented and shared — a request every few seconds is
+3. Don't hammer the API. It's undocumented and shared — a request every few seconds is
    plenty for a course project.
 
 ---
@@ -297,19 +264,17 @@ fetch("https://online.nsmart.rs/publicapi/v1/announcement/announcement.php?ibfm=
 
 Got the basics down? Try one of these for your course:
 
-* 🚏 **Station display** — a web page that shows the next 5 buses for any station
-  (search the network payload for a station ID, poll every 30 s).
-* 🗺️ **Live fleet map** — poll several stations, collect all `vehicles[]`, plot them on
-  a Leaflet/MapLibre map.
-* ⏱️ **ETA accuracy study** — log `seconds_left` vs. actual arrival over a week, measure
-  how good the predictions are (great data-analysis project!).
-* 🚌 **Line explorer** — pick a line, render its full route from `all_stations`, show
-  buses moving along it.
+* 🗺️ **Station display** — a web page that shows stations near a point (from the
+  network payload's `stations[]` with coordinates).
+* 🚌 **Line explorer** — pick a line, render its full route from the line's
+  `all_stations[]` + station coordinates.
+* 📍 **Route distance study** — for a line, compute the distance between
+  consecutive stops.
 * 📱 **Companion app** — GTFS-style route data (see the
-  [jqueguiner/gtfs](https://github.com/jqueguiner/gtfs) catalog for Serbia) merged with
-  this realtime API gives you a complete journey planner.
+  [jqueguiner/gtfs](https://github.com/jqueguiner/gtfs) catalog for Serbia) merged
+  with the static network gives you a complete journey planner.
 
 ---
 
-*Happy hacking! If you build something cool with this, open an issue or PR — we'd love
+*Happy hacking! If you build something cool, open an issue or PR — we'd love
 to link to it.* 🚀

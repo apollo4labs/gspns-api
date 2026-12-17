@@ -1,6 +1,9 @@
 # Scheduled timetables (gspns.co.rs)
 
-The NSmart API in `openapi.yaml` only knows **live** arrivals. It has no scheduled
+> ⚠️ **December 2026:** the live arrivals endpoint (`announcement.php`) now returns `403 Forbidden`,
+> so "joining with the live API" below no longer works.
+
+The NSmart API in `openapi.yaml` only knew **live** arrivals. It has no scheduled
 departure times. Those are published on the operator's own website,
 `www.gspns.co.rs/red-voznje` ("red vožnje" = timetable), as HTML fragments that the page
 loads with AJAX. This note documents those fragments so they can be read programmatically.
