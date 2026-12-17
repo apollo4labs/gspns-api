@@ -1,9 +1,9 @@
 """
     GSPNS / NSmart Public Transport API (Novi Sad)
 
-    Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * real-time vehicle positions and arrival predictions per station, * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * `announcement.php` returns `[{\"success\":false,\"code\":3}]` for an unknown   `station_uid`. For a *known* station with nothing due it returns a single   placeholder entry (`{\"just_coordinates\":\"1\", ...}`) instead of an empty array. * A vehicle without a GPS fix is reported at `lat: \"0.00000000\"`, `lng: \"0.00000000\"`   (often with an empty `garageNo`) — treat `0,0` as \"position unknown\". * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * `ibfm=TM00000` means \"all lines\"; pass a line code (e.g. `7A`) to filter. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes. 
+    Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * The old realtime endpoint (`announcement.php`) is gone (HTTP 403). * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes.  ## 2026-12 API changes  * `GET /publicapi/v1/networkextended.php` (no parameters) and `POST` with a   form or JSON `action` parameter still work. * `GET /publicapi/v1/networkextended.php?action=...` now returns `403 Forbidden`. * `/publicapi/v1/announcement/announcement.php` now returns `403 Forbidden` (endpoint removed). * The `rest_options/*` endpoints other than `android_login.php` now return `404` with body `[]`. * `/api/api.php` responds with plain text `ERROR_MISSING_PARAMETERS`. * New unified endpoint `/publicapi/v3/api.php` (POST, form-encoded body; the app also   repeats parameters in the query string) discovered in the NSmart 6.59 APK;   unauthenticated requests get `401 Unauthorized`. 
 
-    The version of the OpenAPI document: 1.2.0
+    The version of the OpenAPI document: 2.0.0
     Generated by OpenAPI Generator (https://openapi-generator.tech)
 
     Do not edit the class manually.
@@ -15,10 +15,6 @@ from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
-from pydantic import Field, StrictStr
-from typing import Any, List, Optional
-from typing_extensions import Annotated
-from jgsp_client.models.api_status import ApiStatus
 
 from jgsp_client.api_client import ApiClient, RequestSerialized
 from jgsp_client.api_response import ApiResponse
@@ -39,10 +35,8 @@ class WalletCardsApi:
 
 
     @validate_call
-    def add_or_connect_card(
+    def add_or_connect_card_deprecated(
         self,
-        action: StrictStr,
-        card_uid: Annotated[Optional[StrictStr], Field(description="UID of the physical card being connected.")] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -55,15 +49,11 @@ class WalletCardsApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiStatus:
-        """Add or connect a transport card
+    ) -> None:
+        """Deprecated — returns 404
 
-        Attaches a physical NFC card or prepaid card to the user's account.
+        The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (`/publicapi/v3/api.php`). 
 
-        :param action: (required)
-        :type action: str
-        :param card_uid: UID of the physical card being connected.
-        :type card_uid: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -86,9 +76,7 @@ class WalletCardsApi:
         :return: Returns the result object.
         """ # noqa: E501
 
-        _param = self._add_or_connect_card_serialize(
-            action=action,
-            card_uid=card_uid,
+        _param = self._add_or_connect_card_deprecated_serialize(
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -96,7 +84,7 @@ class WalletCardsApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "ApiStatus",
+            '404': "List[object]",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -110,10 +98,8 @@ class WalletCardsApi:
 
 
     @validate_call
-    def add_or_connect_card_with_http_info(
+    def add_or_connect_card_deprecated_with_http_info(
         self,
-        action: StrictStr,
-        card_uid: Annotated[Optional[StrictStr], Field(description="UID of the physical card being connected.")] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -126,15 +112,11 @@ class WalletCardsApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[ApiStatus]:
-        """Add or connect a transport card
+    ) -> ApiResponse[None]:
+        """Deprecated — returns 404
 
-        Attaches a physical NFC card or prepaid card to the user's account.
+        The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (`/publicapi/v3/api.php`). 
 
-        :param action: (required)
-        :type action: str
-        :param card_uid: UID of the physical card being connected.
-        :type card_uid: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -157,9 +139,7 @@ class WalletCardsApi:
         :return: Returns the result object.
         """ # noqa: E501
 
-        _param = self._add_or_connect_card_serialize(
-            action=action,
-            card_uid=card_uid,
+        _param = self._add_or_connect_card_deprecated_serialize(
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -167,7 +147,7 @@ class WalletCardsApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "ApiStatus",
+            '404': "List[object]",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -181,10 +161,8 @@ class WalletCardsApi:
 
 
     @validate_call
-    def add_or_connect_card_without_preload_content(
+    def add_or_connect_card_deprecated_without_preload_content(
         self,
-        action: StrictStr,
-        card_uid: Annotated[Optional[StrictStr], Field(description="UID of the physical card being connected.")] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -198,14 +176,10 @@ class WalletCardsApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
-        """Add or connect a transport card
+        """Deprecated — returns 404
 
-        Attaches a physical NFC card or prepaid card to the user's account.
+        The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (`/publicapi/v3/api.php`). 
 
-        :param action: (required)
-        :type action: str
-        :param card_uid: UID of the physical card being connected.
-        :type card_uid: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -228,9 +202,7 @@ class WalletCardsApi:
         :return: Returns the result object.
         """ # noqa: E501
 
-        _param = self._add_or_connect_card_serialize(
-            action=action,
-            card_uid=card_uid,
+        _param = self._add_or_connect_card_deprecated_serialize(
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -238,7 +210,7 @@ class WalletCardsApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "ApiStatus",
+            '404': "List[object]",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -247,10 +219,8 @@ class WalletCardsApi:
         return response_data.response
 
 
-    def _add_or_connect_card_serialize(
+    def _add_or_connect_card_deprecated_serialize(
         self,
-        action,
-        card_uid,
         _request_auth,
         _content_type,
         _headers,
@@ -264,7 +234,7 @@ class WalletCardsApi:
 
         _path_params: Dict[str, str] = {}
         _query_params: List[Tuple[str, str]] = []
-        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _header_params: Dict[str, Any] = self.api_client._merge_headers(_headers)
         _form_params: List[Tuple[str, str]] = []
         _files: Dict[
             str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
@@ -275,34 +245,17 @@ class WalletCardsApi:
         # process the query parameters
         # process the header parameters
         # process the form parameters
-        if action is not None:
-            _form_params.append(('action', action))
-        if card_uid is not None:
-            _form_params.append(('card_uid', card_uid))
         # process the body parameter
 
 
         # set the HTTP header `Accept`
-        if 'Accept' not in _header_params:
+        if not any(key.lower() == 'accept' for key in _header_params):
             _header_params['Accept'] = self.api_client.select_header_accept(
                 [
                     'application/json'
                 ]
             )
 
-        # set the HTTP header `Content-Type`
-        if _content_type:
-            _header_params['Content-Type'] = _content_type
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/x-www-form-urlencoded'
-                    ]
-                )
-            )
-            if _default_content_type is not None:
-                _header_params['Content-Type'] = _default_content_type
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -328,9 +281,8 @@ class WalletCardsApi:
 
 
     @validate_call
-    def additional_options(
+    def additional_options_deprecated(
         self,
-        action: Annotated[StrictStr, Field(description="Option action verb.")],
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -343,13 +295,11 @@ class WalletCardsApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> List[object]:
-        """Additional card/ticket options
+    ) -> None:
+        """Deprecated — returns 404
 
-        Dispatcher for extra options (prepaid cards, additional settings). Observed to return `[]` for unknown `action` values. Real action verbs are embedded in the NSmart APK (card types, existing NFC/paper cards, online QR codes…). 
+        The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (`/publicapi/v3/api.php`). 
 
-        :param action: Option action verb. (required)
-        :type action: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -372,8 +322,7 @@ class WalletCardsApi:
         :return: Returns the result object.
         """ # noqa: E501
 
-        _param = self._additional_options_serialize(
-            action=action,
+        _param = self._additional_options_deprecated_serialize(
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -381,7 +330,7 @@ class WalletCardsApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "List[object]",
+            '404': "List[object]",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -395,9 +344,8 @@ class WalletCardsApi:
 
 
     @validate_call
-    def additional_options_with_http_info(
+    def additional_options_deprecated_with_http_info(
         self,
-        action: Annotated[StrictStr, Field(description="Option action verb.")],
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -410,13 +358,11 @@ class WalletCardsApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[List[object]]:
-        """Additional card/ticket options
+    ) -> ApiResponse[None]:
+        """Deprecated — returns 404
 
-        Dispatcher for extra options (prepaid cards, additional settings). Observed to return `[]` for unknown `action` values. Real action verbs are embedded in the NSmart APK (card types, existing NFC/paper cards, online QR codes…). 
+        The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (`/publicapi/v3/api.php`). 
 
-        :param action: Option action verb. (required)
-        :type action: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -439,8 +385,7 @@ class WalletCardsApi:
         :return: Returns the result object.
         """ # noqa: E501
 
-        _param = self._additional_options_serialize(
-            action=action,
+        _param = self._additional_options_deprecated_serialize(
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -448,7 +393,7 @@ class WalletCardsApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "List[object]",
+            '404': "List[object]",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -462,9 +407,8 @@ class WalletCardsApi:
 
 
     @validate_call
-    def additional_options_without_preload_content(
+    def additional_options_deprecated_without_preload_content(
         self,
-        action: Annotated[StrictStr, Field(description="Option action verb.")],
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -478,12 +422,10 @@ class WalletCardsApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
-        """Additional card/ticket options
+        """Deprecated — returns 404
 
-        Dispatcher for extra options (prepaid cards, additional settings). Observed to return `[]` for unknown `action` values. Real action verbs are embedded in the NSmart APK (card types, existing NFC/paper cards, online QR codes…). 
+        The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (`/publicapi/v3/api.php`). 
 
-        :param action: Option action verb. (required)
-        :type action: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -506,8 +448,7 @@ class WalletCardsApi:
         :return: Returns the result object.
         """ # noqa: E501
 
-        _param = self._additional_options_serialize(
-            action=action,
+        _param = self._additional_options_deprecated_serialize(
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -515,7 +456,7 @@ class WalletCardsApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "List[object]",
+            '404': "List[object]",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -524,9 +465,8 @@ class WalletCardsApi:
         return response_data.response
 
 
-    def _additional_options_serialize(
+    def _additional_options_deprecated_serialize(
         self,
-        action,
         _request_auth,
         _content_type,
         _headers,
@@ -540,7 +480,7 @@ class WalletCardsApi:
 
         _path_params: Dict[str, str] = {}
         _query_params: List[Tuple[str, str]] = []
-        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _header_params: Dict[str, Any] = self.api_client._merge_headers(_headers)
         _form_params: List[Tuple[str, str]] = []
         _files: Dict[
             str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
@@ -551,32 +491,17 @@ class WalletCardsApi:
         # process the query parameters
         # process the header parameters
         # process the form parameters
-        if action is not None:
-            _form_params.append(('action', action))
         # process the body parameter
 
 
         # set the HTTP header `Accept`
-        if 'Accept' not in _header_params:
+        if not any(key.lower() == 'accept' for key in _header_params):
             _header_params['Accept'] = self.api_client.select_header_accept(
                 [
                     'application/json'
                 ]
             )
 
-        # set the HTTP header `Content-Type`
-        if _content_type:
-            _header_params['Content-Type'] = _content_type
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/x-www-form-urlencoded'
-                    ]
-                )
-            )
-            if _default_content_type is not None:
-                _header_params['Content-Type'] = _default_content_type
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -602,9 +527,8 @@ class WalletCardsApi:
 
 
     @validate_call
-    def additional_settings(
+    def additional_settings_deprecated(
         self,
-        action: StrictStr,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -617,13 +541,11 @@ class WalletCardsApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> List[object]:
-        """Additional settings
+    ) -> None:
+        """Deprecated — returns 404
 
-        Dispatcher for additional user/operator settings. Returns `[]` for unknown actions.
+        The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (`/publicapi/v3/api.php`). 
 
-        :param action: (required)
-        :type action: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -646,8 +568,7 @@ class WalletCardsApi:
         :return: Returns the result object.
         """ # noqa: E501
 
-        _param = self._additional_settings_serialize(
-            action=action,
+        _param = self._additional_settings_deprecated_serialize(
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -655,7 +576,7 @@ class WalletCardsApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "List[object]",
+            '404': "List[object]",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -669,9 +590,8 @@ class WalletCardsApi:
 
 
     @validate_call
-    def additional_settings_with_http_info(
+    def additional_settings_deprecated_with_http_info(
         self,
-        action: StrictStr,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -684,13 +604,11 @@ class WalletCardsApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[List[object]]:
-        """Additional settings
+    ) -> ApiResponse[None]:
+        """Deprecated — returns 404
 
-        Dispatcher for additional user/operator settings. Returns `[]` for unknown actions.
+        The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (`/publicapi/v3/api.php`). 
 
-        :param action: (required)
-        :type action: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -713,8 +631,7 @@ class WalletCardsApi:
         :return: Returns the result object.
         """ # noqa: E501
 
-        _param = self._additional_settings_serialize(
-            action=action,
+        _param = self._additional_settings_deprecated_serialize(
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -722,7 +639,7 @@ class WalletCardsApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "List[object]",
+            '404': "List[object]",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -736,9 +653,8 @@ class WalletCardsApi:
 
 
     @validate_call
-    def additional_settings_without_preload_content(
+    def additional_settings_deprecated_without_preload_content(
         self,
-        action: StrictStr,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -752,12 +668,10 @@ class WalletCardsApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
-        """Additional settings
+        """Deprecated — returns 404
 
-        Dispatcher for additional user/operator settings. Returns `[]` for unknown actions.
+        The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (`/publicapi/v3/api.php`). 
 
-        :param action: (required)
-        :type action: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -780,8 +694,7 @@ class WalletCardsApi:
         :return: Returns the result object.
         """ # noqa: E501
 
-        _param = self._additional_settings_serialize(
-            action=action,
+        _param = self._additional_settings_deprecated_serialize(
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -789,7 +702,7 @@ class WalletCardsApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "List[object]",
+            '404': "List[object]",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -798,9 +711,8 @@ class WalletCardsApi:
         return response_data.response
 
 
-    def _additional_settings_serialize(
+    def _additional_settings_deprecated_serialize(
         self,
-        action,
         _request_auth,
         _content_type,
         _headers,
@@ -814,7 +726,7 @@ class WalletCardsApi:
 
         _path_params: Dict[str, str] = {}
         _query_params: List[Tuple[str, str]] = []
-        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _header_params: Dict[str, Any] = self.api_client._merge_headers(_headers)
         _form_params: List[Tuple[str, str]] = []
         _files: Dict[
             str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
@@ -825,32 +737,17 @@ class WalletCardsApi:
         # process the query parameters
         # process the header parameters
         # process the form parameters
-        if action is not None:
-            _form_params.append(('action', action))
         # process the body parameter
 
 
         # set the HTTP header `Accept`
-        if 'Accept' not in _header_params:
+        if not any(key.lower() == 'accept' for key in _header_params):
             _header_params['Accept'] = self.api_client.select_header_accept(
                 [
                     'application/json'
                 ]
             )
 
-        # set the HTTP header `Content-Type`
-        if _content_type:
-            _header_params['Content-Type'] = _content_type
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/x-www-form-urlencoded'
-                    ]
-                )
-            )
-            if _default_content_type is not None:
-                _header_params['Content-Type'] = _default_content_type
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -876,9 +773,8 @@ class WalletCardsApi:
 
 
     @validate_call
-    def prepaid_cards_log(
+    def prepaid_cards_log_deprecated(
         self,
-        action: StrictStr,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -891,13 +787,11 @@ class WalletCardsApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> List[object]:
-        """Prepaid card online log
+    ) -> None:
+        """Deprecated — returns 404
 
-        Uploads or fetches the online log of prepaid card usage.
+        The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (`/publicapi/v3/api.php`). 
 
-        :param action: (required)
-        :type action: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -920,8 +814,7 @@ class WalletCardsApi:
         :return: Returns the result object.
         """ # noqa: E501
 
-        _param = self._prepaid_cards_log_serialize(
-            action=action,
+        _param = self._prepaid_cards_log_deprecated_serialize(
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -929,7 +822,7 @@ class WalletCardsApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "List[object]",
+            '404': "List[object]",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -943,9 +836,8 @@ class WalletCardsApi:
 
 
     @validate_call
-    def prepaid_cards_log_with_http_info(
+    def prepaid_cards_log_deprecated_with_http_info(
         self,
-        action: StrictStr,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -958,13 +850,11 @@ class WalletCardsApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[List[object]]:
-        """Prepaid card online log
+    ) -> ApiResponse[None]:
+        """Deprecated — returns 404
 
-        Uploads or fetches the online log of prepaid card usage.
+        The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (`/publicapi/v3/api.php`). 
 
-        :param action: (required)
-        :type action: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -987,8 +877,7 @@ class WalletCardsApi:
         :return: Returns the result object.
         """ # noqa: E501
 
-        _param = self._prepaid_cards_log_serialize(
-            action=action,
+        _param = self._prepaid_cards_log_deprecated_serialize(
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -996,7 +885,7 @@ class WalletCardsApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "List[object]",
+            '404': "List[object]",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -1010,9 +899,8 @@ class WalletCardsApi:
 
 
     @validate_call
-    def prepaid_cards_log_without_preload_content(
+    def prepaid_cards_log_deprecated_without_preload_content(
         self,
-        action: StrictStr,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -1026,12 +914,10 @@ class WalletCardsApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
-        """Prepaid card online log
+        """Deprecated — returns 404
 
-        Uploads or fetches the online log of prepaid card usage.
+        The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (`/publicapi/v3/api.php`). 
 
-        :param action: (required)
-        :type action: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -1054,8 +940,7 @@ class WalletCardsApi:
         :return: Returns the result object.
         """ # noqa: E501
 
-        _param = self._prepaid_cards_log_serialize(
-            action=action,
+        _param = self._prepaid_cards_log_deprecated_serialize(
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -1063,7 +948,7 @@ class WalletCardsApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "List[object]",
+            '404': "List[object]",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -1072,9 +957,8 @@ class WalletCardsApi:
         return response_data.response
 
 
-    def _prepaid_cards_log_serialize(
+    def _prepaid_cards_log_deprecated_serialize(
         self,
-        action,
         _request_auth,
         _content_type,
         _headers,
@@ -1088,7 +972,7 @@ class WalletCardsApi:
 
         _path_params: Dict[str, str] = {}
         _query_params: List[Tuple[str, str]] = []
-        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _header_params: Dict[str, Any] = self.api_client._merge_headers(_headers)
         _form_params: List[Tuple[str, str]] = []
         _files: Dict[
             str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
@@ -1099,32 +983,17 @@ class WalletCardsApi:
         # process the query parameters
         # process the header parameters
         # process the form parameters
-        if action is not None:
-            _form_params.append(('action', action))
         # process the body parameter
 
 
         # set the HTTP header `Accept`
-        if 'Accept' not in _header_params:
+        if not any(key.lower() == 'accept' for key in _header_params):
             _header_params['Accept'] = self.api_client.select_header_accept(
                 [
                     'application/json'
                 ]
             )
 
-        # set the HTTP header `Content-Type`
-        if _content_type:
-            _header_params['Content-Type'] = _content_type
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/x-www-form-urlencoded'
-                    ]
-                )
-            )
-            if _default_content_type is not None:
-                _header_params['Content-Type'] = _default_content_type
 
         # authentication setting
         _auth_settings: List[str] = [

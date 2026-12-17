@@ -1,10 +1,10 @@
 /**
  * GSPNS / NSmart Public Transport API (Novi Sad)
- * Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * real-time vehicle positions and arrival predictions per station, * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * `announcement.php` returns `[{\"success\":false,\"code\":3}]` for an unknown   `station_uid`. For a *known* station with nothing due it returns a single   placeholder entry (`{\"just_coordinates\":\"1\", ...}`) instead of an empty array. * A vehicle without a GPS fix is reported at `lat: \"0.00000000\"`, `lng: \"0.00000000\"`   (often with an empty `garageNo`) — treat `0,0` as \"position unknown\". * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * `ibfm=TM00000` means \"all lines\"; pass a line code (e.g. `7A`) to filter. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes. 
+ * Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * The old realtime endpoint (`announcement.php`) is gone (HTTP 403). * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes.  ## 2026-12 API changes  * `GET /publicapi/v1/networkextended.php` (no parameters) and `POST` with a   form or JSON `action` parameter still work. * `GET /publicapi/v1/networkextended.php?action=...` now returns `403 Forbidden`. * `/publicapi/v1/announcement/announcement.php` now returns `403 Forbidden` (endpoint removed). * The `rest_options/_*` endpoints other than `android_login.php` now return `404` with body `[]`. * `/api/api.php` responds with plain text `ERROR_MISSING_PARAMETERS`. * New unified endpoint `/publicapi/v3/api.php` (POST, form-encoded body; the app also   repeats parameters in the query string) discovered in the NSmart 6.59 APK;   unauthenticated requests get `401 Unauthorized`. 
  *
- * The version of the OpenAPI document: 1.2.0
+ * The version of the OpenAPI document: 2.0.0
  *
- * NOTE: This class is auto generated by OpenAPI-Generator 7.26.0-SNAPSHOT.
+ * NOTE: This class is auto generated by OpenAPI-Generator 7.29.0-SNAPSHOT.
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
@@ -35,7 +35,7 @@ WalletCardsApi::~WalletCardsApi()
 {
 }
 
-pplx::task<std::shared_ptr<ApiStatus>> WalletCardsApi::addOrConnectCard(utility::string_t action, boost::optional<utility::string_t> cardUid) const
+pplx::task<void> WalletCardsApi::addOrConnectCardDeprecated() const
 {
 
 
@@ -69,21 +69,13 @@ pplx::task<std::shared_ptr<ApiStatus>> WalletCardsApi::addOrConnectCard(utility:
     }
     else
     {
-        throw ApiException(400, utility::conversions::to_string_t("WalletCardsApi->addOrConnectCard does not produce any supported media type"));
+        throw ApiException(400, utility::conversions::to_string_t("WalletCardsApi->addOrConnectCardDeprecated does not produce any supported media type"));
     }
 
     localVarHeaderParams[utility::conversions::to_string_t("Accept")] = localVarResponseHttpContentType;
 
     std::unordered_set<utility::string_t> localVarConsumeHttpContentTypes;
-    localVarConsumeHttpContentTypes.insert( utility::conversions::to_string_t("application/x-www-form-urlencoded") );
 
-    {
-        localVarFormParams[ utility::conversions::to_string_t("action") ] = ApiClient::parameterToString(action);
-    }
-    if (cardUid)
-    {
-        localVarFormParams[ utility::conversions::to_string_t("card_uid") ] = ApiClient::parameterToString(*cardUid);
-    }
 
     std::shared_ptr<IHttpBody> localVarHttpBody;
     utility::string_t localVarRequestHttpContentType;
@@ -104,7 +96,7 @@ pplx::task<std::shared_ptr<ApiStatus>> WalletCardsApi::addOrConnectCard(utility:
     }
     else
     {
-        throw ApiException(415, utility::conversions::to_string_t("WalletCardsApi->addOrConnectCard does not consume any supported media type"));
+        throw ApiException(415, utility::conversions::to_string_t("WalletCardsApi->addOrConnectCardDeprecated does not consume any supported media type"));
     }
 
     // authentication (ApiKeyAuth) required
@@ -132,7 +124,7 @@ pplx::task<std::shared_ptr<ApiStatus>> WalletCardsApi::addOrConnectCard(utility:
         if (localVarResponse.status_code() >= 400)
         {
             throw ApiException(localVarResponse.status_code()
-                , utility::conversions::to_string_t("error calling addOrConnectCard: ") + localVarResponse.reason_phrase()
+                , utility::conversions::to_string_t("error calling addOrConnectCardDeprecated: ") + localVarResponse.reason_phrase()
                 , std::make_shared<std::stringstream>(localVarResponse.extract_utf8string(true).get()));
         }
 
@@ -143,7 +135,7 @@ pplx::task<std::shared_ptr<ApiStatus>> WalletCardsApi::addOrConnectCard(utility:
             if( localVarContentType.find(localVarResponseHttpContentType) == std::string::npos )
             {
                 throw ApiException(500
-                    , utility::conversions::to_string_t("error calling addOrConnectCard: unexpected response type: ") + localVarContentType
+                    , utility::conversions::to_string_t("error calling addOrConnectCardDeprecated: unexpected response type: ") + localVarContentType
                     , std::make_shared<std::stringstream>(localVarResponse.extract_utf8string(true).get()));
             }
         }
@@ -152,28 +144,10 @@ pplx::task<std::shared_ptr<ApiStatus>> WalletCardsApi::addOrConnectCard(utility:
     })
     .then([=, this](utility::string_t localVarResponse)
     {
-        std::shared_ptr<ApiStatus> localVarResult(new ApiStatus());
-
-        if(localVarResponseHttpContentType == utility::conversions::to_string_t("application/json"))
-        {
-            web::json::value localVarJson = web::json::value::parse(localVarResponse);
-
-            ModelBase::fromJson(localVarJson, localVarResult);
-        }
-        // else if(localVarResponseHttpContentType == utility::conversions::to_string_t("multipart/form-data"))
-        // {
-        // TODO multipart response parsing
-        // }
-        else
-        {
-            throw ApiException(500
-                , utility::conversions::to_string_t("error calling addOrConnectCard: unsupported response type"));
-        }
-
-        return localVarResult;
+        return void();
     });
 }
-pplx::task<std::vector<std::shared_ptr<AnyType>>> WalletCardsApi::additionalOptions(utility::string_t action) const
+pplx::task<void> WalletCardsApi::additionalOptionsDeprecated() const
 {
 
 
@@ -207,17 +181,13 @@ pplx::task<std::vector<std::shared_ptr<AnyType>>> WalletCardsApi::additionalOpti
     }
     else
     {
-        throw ApiException(400, utility::conversions::to_string_t("WalletCardsApi->additionalOptions does not produce any supported media type"));
+        throw ApiException(400, utility::conversions::to_string_t("WalletCardsApi->additionalOptionsDeprecated does not produce any supported media type"));
     }
 
     localVarHeaderParams[utility::conversions::to_string_t("Accept")] = localVarResponseHttpContentType;
 
     std::unordered_set<utility::string_t> localVarConsumeHttpContentTypes;
-    localVarConsumeHttpContentTypes.insert( utility::conversions::to_string_t("application/x-www-form-urlencoded") );
 
-    {
-        localVarFormParams[ utility::conversions::to_string_t("action") ] = ApiClient::parameterToString(action);
-    }
 
     std::shared_ptr<IHttpBody> localVarHttpBody;
     utility::string_t localVarRequestHttpContentType;
@@ -238,7 +208,7 @@ pplx::task<std::vector<std::shared_ptr<AnyType>>> WalletCardsApi::additionalOpti
     }
     else
     {
-        throw ApiException(415, utility::conversions::to_string_t("WalletCardsApi->additionalOptions does not consume any supported media type"));
+        throw ApiException(415, utility::conversions::to_string_t("WalletCardsApi->additionalOptionsDeprecated does not consume any supported media type"));
     }
 
     // authentication (ApiKeyAuth) required
@@ -266,7 +236,7 @@ pplx::task<std::vector<std::shared_ptr<AnyType>>> WalletCardsApi::additionalOpti
         if (localVarResponse.status_code() >= 400)
         {
             throw ApiException(localVarResponse.status_code()
-                , utility::conversions::to_string_t("error calling additionalOptions: ") + localVarResponse.reason_phrase()
+                , utility::conversions::to_string_t("error calling additionalOptionsDeprecated: ") + localVarResponse.reason_phrase()
                 , std::make_shared<std::stringstream>(localVarResponse.extract_utf8string(true).get()));
         }
 
@@ -277,7 +247,7 @@ pplx::task<std::vector<std::shared_ptr<AnyType>>> WalletCardsApi::additionalOpti
             if( localVarContentType.find(localVarResponseHttpContentType) == std::string::npos )
             {
                 throw ApiException(500
-                    , utility::conversions::to_string_t("error calling additionalOptions: unexpected response type: ") + localVarContentType
+                    , utility::conversions::to_string_t("error calling additionalOptionsDeprecated: unexpected response type: ") + localVarContentType
                     , std::make_shared<std::stringstream>(localVarResponse.extract_utf8string(true).get()));
             }
         }
@@ -286,32 +256,10 @@ pplx::task<std::vector<std::shared_ptr<AnyType>>> WalletCardsApi::additionalOpti
     })
     .then([=, this](utility::string_t localVarResponse)
     {
-        std::vector<std::shared_ptr<AnyType>> localVarResult;
-
-        if(localVarResponseHttpContentType == utility::conversions::to_string_t("application/json"))
-        {
-            web::json::value localVarJson = web::json::value::parse(localVarResponse);
-            for( auto& localVarItem : localVarJson.as_array() )
-            {
-                std::shared_ptr<AnyType> localVarItemObj;
-                ModelBase::fromJson(localVarItem, localVarItemObj);
-                localVarResult.push_back(localVarItemObj);
-            }
-        }
-        // else if(localVarResponseHttpContentType == utility::conversions::to_string_t("multipart/form-data"))
-        // {
-        // TODO multipart response parsing
-        // }
-        else
-        {
-            throw ApiException(500
-                , utility::conversions::to_string_t("error calling additionalOptions: unsupported response type"));
-        }
-
-        return localVarResult;
+        return void();
     });
 }
-pplx::task<std::vector<std::shared_ptr<AnyType>>> WalletCardsApi::additionalSettings(utility::string_t action) const
+pplx::task<void> WalletCardsApi::additionalSettingsDeprecated() const
 {
 
 
@@ -345,17 +293,13 @@ pplx::task<std::vector<std::shared_ptr<AnyType>>> WalletCardsApi::additionalSett
     }
     else
     {
-        throw ApiException(400, utility::conversions::to_string_t("WalletCardsApi->additionalSettings does not produce any supported media type"));
+        throw ApiException(400, utility::conversions::to_string_t("WalletCardsApi->additionalSettingsDeprecated does not produce any supported media type"));
     }
 
     localVarHeaderParams[utility::conversions::to_string_t("Accept")] = localVarResponseHttpContentType;
 
     std::unordered_set<utility::string_t> localVarConsumeHttpContentTypes;
-    localVarConsumeHttpContentTypes.insert( utility::conversions::to_string_t("application/x-www-form-urlencoded") );
 
-    {
-        localVarFormParams[ utility::conversions::to_string_t("action") ] = ApiClient::parameterToString(action);
-    }
 
     std::shared_ptr<IHttpBody> localVarHttpBody;
     utility::string_t localVarRequestHttpContentType;
@@ -376,7 +320,7 @@ pplx::task<std::vector<std::shared_ptr<AnyType>>> WalletCardsApi::additionalSett
     }
     else
     {
-        throw ApiException(415, utility::conversions::to_string_t("WalletCardsApi->additionalSettings does not consume any supported media type"));
+        throw ApiException(415, utility::conversions::to_string_t("WalletCardsApi->additionalSettingsDeprecated does not consume any supported media type"));
     }
 
     // authentication (ApiKeyAuth) required
@@ -404,7 +348,7 @@ pplx::task<std::vector<std::shared_ptr<AnyType>>> WalletCardsApi::additionalSett
         if (localVarResponse.status_code() >= 400)
         {
             throw ApiException(localVarResponse.status_code()
-                , utility::conversions::to_string_t("error calling additionalSettings: ") + localVarResponse.reason_phrase()
+                , utility::conversions::to_string_t("error calling additionalSettingsDeprecated: ") + localVarResponse.reason_phrase()
                 , std::make_shared<std::stringstream>(localVarResponse.extract_utf8string(true).get()));
         }
 
@@ -415,7 +359,7 @@ pplx::task<std::vector<std::shared_ptr<AnyType>>> WalletCardsApi::additionalSett
             if( localVarContentType.find(localVarResponseHttpContentType) == std::string::npos )
             {
                 throw ApiException(500
-                    , utility::conversions::to_string_t("error calling additionalSettings: unexpected response type: ") + localVarContentType
+                    , utility::conversions::to_string_t("error calling additionalSettingsDeprecated: unexpected response type: ") + localVarContentType
                     , std::make_shared<std::stringstream>(localVarResponse.extract_utf8string(true).get()));
             }
         }
@@ -424,32 +368,10 @@ pplx::task<std::vector<std::shared_ptr<AnyType>>> WalletCardsApi::additionalSett
     })
     .then([=, this](utility::string_t localVarResponse)
     {
-        std::vector<std::shared_ptr<AnyType>> localVarResult;
-
-        if(localVarResponseHttpContentType == utility::conversions::to_string_t("application/json"))
-        {
-            web::json::value localVarJson = web::json::value::parse(localVarResponse);
-            for( auto& localVarItem : localVarJson.as_array() )
-            {
-                std::shared_ptr<AnyType> localVarItemObj;
-                ModelBase::fromJson(localVarItem, localVarItemObj);
-                localVarResult.push_back(localVarItemObj);
-            }
-        }
-        // else if(localVarResponseHttpContentType == utility::conversions::to_string_t("multipart/form-data"))
-        // {
-        // TODO multipart response parsing
-        // }
-        else
-        {
-            throw ApiException(500
-                , utility::conversions::to_string_t("error calling additionalSettings: unsupported response type"));
-        }
-
-        return localVarResult;
+        return void();
     });
 }
-pplx::task<std::vector<std::shared_ptr<AnyType>>> WalletCardsApi::prepaidCardsLog(utility::string_t action) const
+pplx::task<void> WalletCardsApi::prepaidCardsLogDeprecated() const
 {
 
 
@@ -483,17 +405,13 @@ pplx::task<std::vector<std::shared_ptr<AnyType>>> WalletCardsApi::prepaidCardsLo
     }
     else
     {
-        throw ApiException(400, utility::conversions::to_string_t("WalletCardsApi->prepaidCardsLog does not produce any supported media type"));
+        throw ApiException(400, utility::conversions::to_string_t("WalletCardsApi->prepaidCardsLogDeprecated does not produce any supported media type"));
     }
 
     localVarHeaderParams[utility::conversions::to_string_t("Accept")] = localVarResponseHttpContentType;
 
     std::unordered_set<utility::string_t> localVarConsumeHttpContentTypes;
-    localVarConsumeHttpContentTypes.insert( utility::conversions::to_string_t("application/x-www-form-urlencoded") );
 
-    {
-        localVarFormParams[ utility::conversions::to_string_t("action") ] = ApiClient::parameterToString(action);
-    }
 
     std::shared_ptr<IHttpBody> localVarHttpBody;
     utility::string_t localVarRequestHttpContentType;
@@ -514,7 +432,7 @@ pplx::task<std::vector<std::shared_ptr<AnyType>>> WalletCardsApi::prepaidCardsLo
     }
     else
     {
-        throw ApiException(415, utility::conversions::to_string_t("WalletCardsApi->prepaidCardsLog does not consume any supported media type"));
+        throw ApiException(415, utility::conversions::to_string_t("WalletCardsApi->prepaidCardsLogDeprecated does not consume any supported media type"));
     }
 
     // authentication (ApiKeyAuth) required
@@ -542,7 +460,7 @@ pplx::task<std::vector<std::shared_ptr<AnyType>>> WalletCardsApi::prepaidCardsLo
         if (localVarResponse.status_code() >= 400)
         {
             throw ApiException(localVarResponse.status_code()
-                , utility::conversions::to_string_t("error calling prepaidCardsLog: ") + localVarResponse.reason_phrase()
+                , utility::conversions::to_string_t("error calling prepaidCardsLogDeprecated: ") + localVarResponse.reason_phrase()
                 , std::make_shared<std::stringstream>(localVarResponse.extract_utf8string(true).get()));
         }
 
@@ -553,7 +471,7 @@ pplx::task<std::vector<std::shared_ptr<AnyType>>> WalletCardsApi::prepaidCardsLo
             if( localVarContentType.find(localVarResponseHttpContentType) == std::string::npos )
             {
                 throw ApiException(500
-                    , utility::conversions::to_string_t("error calling prepaidCardsLog: unexpected response type: ") + localVarContentType
+                    , utility::conversions::to_string_t("error calling prepaidCardsLogDeprecated: unexpected response type: ") + localVarContentType
                     , std::make_shared<std::stringstream>(localVarResponse.extract_utf8string(true).get()));
             }
         }
@@ -562,29 +480,7 @@ pplx::task<std::vector<std::shared_ptr<AnyType>>> WalletCardsApi::prepaidCardsLo
     })
     .then([=, this](utility::string_t localVarResponse)
     {
-        std::vector<std::shared_ptr<AnyType>> localVarResult;
-
-        if(localVarResponseHttpContentType == utility::conversions::to_string_t("application/json"))
-        {
-            web::json::value localVarJson = web::json::value::parse(localVarResponse);
-            for( auto& localVarItem : localVarJson.as_array() )
-            {
-                std::shared_ptr<AnyType> localVarItemObj;
-                ModelBase::fromJson(localVarItem, localVarItemObj);
-                localVarResult.push_back(localVarItemObj);
-            }
-        }
-        // else if(localVarResponseHttpContentType == utility::conversions::to_string_t("multipart/form-data"))
-        // {
-        // TODO multipart response parsing
-        // }
-        else
-        {
-            throw ApiException(500
-                , utility::conversions::to_string_t("error calling prepaidCardsLog: unsupported response type"));
-        }
-
-        return localVarResult;
+        return void();
     });
 }
 

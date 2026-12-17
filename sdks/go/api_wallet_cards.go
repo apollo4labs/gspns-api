@@ -1,9 +1,9 @@
 /*
 GSPNS / NSmart Public Transport API (Novi Sad)
 
-Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * real-time vehicle positions and arrival predictions per station, * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * `announcement.php` returns `[{\"success\":false,\"code\":3}]` for an unknown   `station_uid`. For a *known* station with nothing due it returns a single   placeholder entry (`{\"just_coordinates\":\"1\", ...}`) instead of an empty array. * A vehicle without a GPS fix is reported at `lat: \"0.00000000\"`, `lng: \"0.00000000\"`   (often with an empty `garageNo`) — treat `0,0` as \"position unknown\". * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * `ibfm=TM00000` means \"all lines\"; pass a line code (e.g. `7A`) to filter. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes. 
+Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * The old realtime endpoint (`announcement.php`) is gone (HTTP 403). * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes.  ## 2026-12 API changes  * `GET /publicapi/v1/networkextended.php` (no parameters) and `POST` with a   form or JSON `action` parameter still work. * `GET /publicapi/v1/networkextended.php?action=...` now returns `403 Forbidden`. * `/publicapi/v1/announcement/announcement.php` now returns `403 Forbidden` (endpoint removed). * The `rest_options/_*` endpoints other than `android_login.php` now return `404` with body `[]`. * `/api/api.php` responds with plain text `ERROR_MISSING_PARAMETERS`. * New unified endpoint `/publicapi/v3/api.php` (POST, form-encoded body; the app also   repeats parameters in the query string) discovered in the NSmart 6.59 APK;   unauthenticated requests get `401 Unauthorized`. 
 
-API version: 1.2.0
+API version: 2.0.0
 */
 
 // Code generated by OpenAPI Generator (https://openapi-generator.tech); DO NOT EDIT.
@@ -22,56 +22,44 @@ import (
 // WalletCardsAPIService WalletCardsAPI service
 type WalletCardsAPIService service
 
-type ApiAddOrConnectCardRequest struct {
+type ApiAddOrConnectCardDeprecatedRequest struct {
 	ctx context.Context
 	ApiService *WalletCardsAPIService
-	action *string
-	cardUid *string
 }
 
-func (r ApiAddOrConnectCardRequest) Action(action string) ApiAddOrConnectCardRequest {
-	r.action = &action
-	return r
-}
-
-// UID of the physical card being connected.
-func (r ApiAddOrConnectCardRequest) CardUid(cardUid string) ApiAddOrConnectCardRequest {
-	r.cardUid = &cardUid
-	return r
-}
-
-func (r ApiAddOrConnectCardRequest) Execute() (*ApiStatus, *http.Response, error) {
-	return r.ApiService.AddOrConnectCardExecute(r)
+func (r ApiAddOrConnectCardDeprecatedRequest) Execute() (*http.Response, error) {
+	return r.ApiService.AddOrConnectCardDeprecatedExecute(r)
 }
 
 /*
-AddOrConnectCard Add or connect a transport card
+AddOrConnectCardDeprecated Deprecated — returns 404
 
-Attaches a physical NFC card or prepaid card to the user's account.
+The server no longer routes this path; requests get HTTP 404
+with an empty JSON array body. The NSmart app uses the unified
+v3 endpoint (`/publicapi/v3/api.php`).
+
 
  @param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
- @return ApiAddOrConnectCardRequest
+ @return ApiAddOrConnectCardDeprecatedRequest
 */
-func (a *WalletCardsAPIService) AddOrConnectCard(ctx context.Context) ApiAddOrConnectCardRequest {
-	return ApiAddOrConnectCardRequest{
+func (a *WalletCardsAPIService) AddOrConnectCardDeprecated(ctx context.Context) ApiAddOrConnectCardDeprecatedRequest {
+	return ApiAddOrConnectCardDeprecatedRequest{
 		ApiService: a,
 		ctx: ctx,
 	}
 }
 
 // Execute executes the request
-//  @return ApiStatus
-func (a *WalletCardsAPIService) AddOrConnectCardExecute(r ApiAddOrConnectCardRequest) (*ApiStatus, *http.Response, error) {
+func (a *WalletCardsAPIService) AddOrConnectCardDeprecatedExecute(r ApiAddOrConnectCardDeprecatedRequest) (*http.Response, error) {
 	var (
 		localVarHTTPMethod   = http.MethodPost
 		localVarPostBody     interface{}
 		formFiles            []formFile
-		localVarReturnValue  *ApiStatus
 	)
 
-	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "WalletCardsAPIService.AddOrConnectCard")
+	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "WalletCardsAPIService.AddOrConnectCardDeprecated")
 	if err != nil {
-		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
+		return nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
 	localVarPath := localBasePath + "/publicapi/v1/rest_options/android_add_or_connect_card.php"
@@ -79,12 +67,9 @@ func (a *WalletCardsAPIService) AddOrConnectCardExecute(r ApiAddOrConnectCardReq
 	localVarHeaderParams := make(map[string]string)
 	localVarQueryParams := url.Values{}
 	localVarFormParams := url.Values{}
-	if r.action == nil {
-		return localVarReturnValue, nil, reportError("action is required and must be specified")
-	}
 
 	// to determine the Content-Type header
-	localVarHTTPContentTypes := []string{"application/x-www-form-urlencoded"}
+	localVarHTTPContentTypes := []string{}
 
 	// set Content-Type header
 	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
@@ -99,10 +84,6 @@ func (a *WalletCardsAPIService) AddOrConnectCardExecute(r ApiAddOrConnectCardReq
 	localVarHTTPHeaderAccept := selectHeaderAccept(localVarHTTPHeaderAccepts)
 	if localVarHTTPHeaderAccept != "" {
 		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
-	}
-	parameterAddToHeaderOrQuery(localVarFormParams, "action", r.action, "", "")
-	if r.cardUid != nil {
-		parameterAddToHeaderOrQuery(localVarFormParams, "card_uid", r.cardUid, "", "")
 	}
 	if r.ctx != nil {
 		// API Key Authentication
@@ -120,19 +101,19 @@ func (a *WalletCardsAPIService) AddOrConnectCardExecute(r ApiAddOrConnectCardReq
 	}
 	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
 	if err != nil {
-		return localVarReturnValue, nil, err
+		return nil, err
 	}
 
 	localVarHTTPResponse, err := a.client.callAPI(req)
 	if err != nil || localVarHTTPResponse == nil {
-		return localVarReturnValue, localVarHTTPResponse, err
+		return localVarHTTPResponse, err
 	}
 
 	localVarBody, err := io.ReadAll(localVarHTTPResponse.Body)
 	localVarHTTPResponse.Body.Close()
 	localVarHTTPResponse.Body = io.NopCloser(bytes.NewBuffer(localVarBody))
 	if err != nil {
-		return localVarReturnValue, localVarHTTPResponse, err
+		return localVarHTTPResponse, err
 	}
 
 	if localVarHTTPResponse.StatusCode >= 300 {
@@ -140,68 +121,60 @@ func (a *WalletCardsAPIService) AddOrConnectCardExecute(r ApiAddOrConnectCardReq
 			body:  localVarBody,
 			error: localVarHTTPResponse.Status,
 		}
-		return localVarReturnValue, localVarHTTPResponse, newErr
-	}
-
-	err = a.client.decode(&localVarReturnValue, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
-	if err != nil {
-		newErr := &GenericOpenAPIError{
-			body:  localVarBody,
-			error: err.Error(),
+		if localVarHTTPResponse.StatusCode == 404 {
+			var v []interface{}
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarHTTPResponse, newErr
+			}
+					newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+					newErr.model = v
 		}
-		return localVarReturnValue, localVarHTTPResponse, newErr
+		return localVarHTTPResponse, newErr
 	}
 
-	return localVarReturnValue, localVarHTTPResponse, nil
+	return localVarHTTPResponse, nil
 }
 
-type ApiAdditionalOptionsRequest struct {
+type ApiAdditionalOptionsDeprecatedRequest struct {
 	ctx context.Context
 	ApiService *WalletCardsAPIService
-	action *string
 }
 
-// Option action verb.
-func (r ApiAdditionalOptionsRequest) Action(action string) ApiAdditionalOptionsRequest {
-	r.action = &action
-	return r
-}
-
-func (r ApiAdditionalOptionsRequest) Execute() ([]interface{}, *http.Response, error) {
-	return r.ApiService.AdditionalOptionsExecute(r)
+func (r ApiAdditionalOptionsDeprecatedRequest) Execute() (*http.Response, error) {
+	return r.ApiService.AdditionalOptionsDeprecatedExecute(r)
 }
 
 /*
-AdditionalOptions Additional card/ticket options
+AdditionalOptionsDeprecated Deprecated — returns 404
 
-Dispatcher for extra options (prepaid cards, additional settings). Observed to
-return `[]` for unknown `action` values. Real action verbs are embedded in the
-NSmart APK (card types, existing NFC/paper cards, online QR codes…).
+The server no longer routes this path; requests get HTTP 404
+with an empty JSON array body. The NSmart app uses the unified
+v3 endpoint (`/publicapi/v3/api.php`).
 
 
  @param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
- @return ApiAdditionalOptionsRequest
+ @return ApiAdditionalOptionsDeprecatedRequest
 */
-func (a *WalletCardsAPIService) AdditionalOptions(ctx context.Context) ApiAdditionalOptionsRequest {
-	return ApiAdditionalOptionsRequest{
+func (a *WalletCardsAPIService) AdditionalOptionsDeprecated(ctx context.Context) ApiAdditionalOptionsDeprecatedRequest {
+	return ApiAdditionalOptionsDeprecatedRequest{
 		ApiService: a,
 		ctx: ctx,
 	}
 }
 
 // Execute executes the request
-//  @return []interface{}
-func (a *WalletCardsAPIService) AdditionalOptionsExecute(r ApiAdditionalOptionsRequest) ([]interface{}, *http.Response, error) {
+func (a *WalletCardsAPIService) AdditionalOptionsDeprecatedExecute(r ApiAdditionalOptionsDeprecatedRequest) (*http.Response, error) {
 	var (
 		localVarHTTPMethod   = http.MethodPost
 		localVarPostBody     interface{}
 		formFiles            []formFile
-		localVarReturnValue  []interface{}
 	)
 
-	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "WalletCardsAPIService.AdditionalOptions")
+	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "WalletCardsAPIService.AdditionalOptionsDeprecated")
 	if err != nil {
-		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
+		return nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
 	localVarPath := localBasePath + "/publicapi/v1/rest_options/android_additional_options.php"
@@ -209,12 +182,9 @@ func (a *WalletCardsAPIService) AdditionalOptionsExecute(r ApiAdditionalOptionsR
 	localVarHeaderParams := make(map[string]string)
 	localVarQueryParams := url.Values{}
 	localVarFormParams := url.Values{}
-	if r.action == nil {
-		return localVarReturnValue, nil, reportError("action is required and must be specified")
-	}
 
 	// to determine the Content-Type header
-	localVarHTTPContentTypes := []string{"application/x-www-form-urlencoded"}
+	localVarHTTPContentTypes := []string{}
 
 	// set Content-Type header
 	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
@@ -230,7 +200,6 @@ func (a *WalletCardsAPIService) AdditionalOptionsExecute(r ApiAdditionalOptionsR
 	if localVarHTTPHeaderAccept != "" {
 		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
 	}
-	parameterAddToHeaderOrQuery(localVarFormParams, "action", r.action, "", "")
 	if r.ctx != nil {
 		// API Key Authentication
 		if auth, ok := r.ctx.Value(ContextAPIKeys).(map[string]APIKey); ok {
@@ -247,19 +216,19 @@ func (a *WalletCardsAPIService) AdditionalOptionsExecute(r ApiAdditionalOptionsR
 	}
 	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
 	if err != nil {
-		return localVarReturnValue, nil, err
+		return nil, err
 	}
 
 	localVarHTTPResponse, err := a.client.callAPI(req)
 	if err != nil || localVarHTTPResponse == nil {
-		return localVarReturnValue, localVarHTTPResponse, err
+		return localVarHTTPResponse, err
 	}
 
 	localVarBody, err := io.ReadAll(localVarHTTPResponse.Body)
 	localVarHTTPResponse.Body.Close()
 	localVarHTTPResponse.Body = io.NopCloser(bytes.NewBuffer(localVarBody))
 	if err != nil {
-		return localVarReturnValue, localVarHTTPResponse, err
+		return localVarHTTPResponse, err
 	}
 
 	if localVarHTTPResponse.StatusCode >= 300 {
@@ -267,64 +236,60 @@ func (a *WalletCardsAPIService) AdditionalOptionsExecute(r ApiAdditionalOptionsR
 			body:  localVarBody,
 			error: localVarHTTPResponse.Status,
 		}
-		return localVarReturnValue, localVarHTTPResponse, newErr
-	}
-
-	err = a.client.decode(&localVarReturnValue, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
-	if err != nil {
-		newErr := &GenericOpenAPIError{
-			body:  localVarBody,
-			error: err.Error(),
+		if localVarHTTPResponse.StatusCode == 404 {
+			var v []interface{}
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarHTTPResponse, newErr
+			}
+					newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+					newErr.model = v
 		}
-		return localVarReturnValue, localVarHTTPResponse, newErr
+		return localVarHTTPResponse, newErr
 	}
 
-	return localVarReturnValue, localVarHTTPResponse, nil
+	return localVarHTTPResponse, nil
 }
 
-type ApiAdditionalSettingsRequest struct {
+type ApiAdditionalSettingsDeprecatedRequest struct {
 	ctx context.Context
 	ApiService *WalletCardsAPIService
-	action *string
 }
 
-func (r ApiAdditionalSettingsRequest) Action(action string) ApiAdditionalSettingsRequest {
-	r.action = &action
-	return r
-}
-
-func (r ApiAdditionalSettingsRequest) Execute() ([]interface{}, *http.Response, error) {
-	return r.ApiService.AdditionalSettingsExecute(r)
+func (r ApiAdditionalSettingsDeprecatedRequest) Execute() (*http.Response, error) {
+	return r.ApiService.AdditionalSettingsDeprecatedExecute(r)
 }
 
 /*
-AdditionalSettings Additional settings
+AdditionalSettingsDeprecated Deprecated — returns 404
 
-Dispatcher for additional user/operator settings. Returns `[]` for unknown actions.
+The server no longer routes this path; requests get HTTP 404
+with an empty JSON array body. The NSmart app uses the unified
+v3 endpoint (`/publicapi/v3/api.php`).
+
 
  @param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
- @return ApiAdditionalSettingsRequest
+ @return ApiAdditionalSettingsDeprecatedRequest
 */
-func (a *WalletCardsAPIService) AdditionalSettings(ctx context.Context) ApiAdditionalSettingsRequest {
-	return ApiAdditionalSettingsRequest{
+func (a *WalletCardsAPIService) AdditionalSettingsDeprecated(ctx context.Context) ApiAdditionalSettingsDeprecatedRequest {
+	return ApiAdditionalSettingsDeprecatedRequest{
 		ApiService: a,
 		ctx: ctx,
 	}
 }
 
 // Execute executes the request
-//  @return []interface{}
-func (a *WalletCardsAPIService) AdditionalSettingsExecute(r ApiAdditionalSettingsRequest) ([]interface{}, *http.Response, error) {
+func (a *WalletCardsAPIService) AdditionalSettingsDeprecatedExecute(r ApiAdditionalSettingsDeprecatedRequest) (*http.Response, error) {
 	var (
 		localVarHTTPMethod   = http.MethodPost
 		localVarPostBody     interface{}
 		formFiles            []formFile
-		localVarReturnValue  []interface{}
 	)
 
-	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "WalletCardsAPIService.AdditionalSettings")
+	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "WalletCardsAPIService.AdditionalSettingsDeprecated")
 	if err != nil {
-		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
+		return nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
 	localVarPath := localBasePath + "/publicapi/v1/rest_options/android_additional_settings.php"
@@ -332,12 +297,9 @@ func (a *WalletCardsAPIService) AdditionalSettingsExecute(r ApiAdditionalSetting
 	localVarHeaderParams := make(map[string]string)
 	localVarQueryParams := url.Values{}
 	localVarFormParams := url.Values{}
-	if r.action == nil {
-		return localVarReturnValue, nil, reportError("action is required and must be specified")
-	}
 
 	// to determine the Content-Type header
-	localVarHTTPContentTypes := []string{"application/x-www-form-urlencoded"}
+	localVarHTTPContentTypes := []string{}
 
 	// set Content-Type header
 	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
@@ -353,7 +315,6 @@ func (a *WalletCardsAPIService) AdditionalSettingsExecute(r ApiAdditionalSetting
 	if localVarHTTPHeaderAccept != "" {
 		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
 	}
-	parameterAddToHeaderOrQuery(localVarFormParams, "action", r.action, "", "")
 	if r.ctx != nil {
 		// API Key Authentication
 		if auth, ok := r.ctx.Value(ContextAPIKeys).(map[string]APIKey); ok {
@@ -370,19 +331,19 @@ func (a *WalletCardsAPIService) AdditionalSettingsExecute(r ApiAdditionalSetting
 	}
 	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
 	if err != nil {
-		return localVarReturnValue, nil, err
+		return nil, err
 	}
 
 	localVarHTTPResponse, err := a.client.callAPI(req)
 	if err != nil || localVarHTTPResponse == nil {
-		return localVarReturnValue, localVarHTTPResponse, err
+		return localVarHTTPResponse, err
 	}
 
 	localVarBody, err := io.ReadAll(localVarHTTPResponse.Body)
 	localVarHTTPResponse.Body.Close()
 	localVarHTTPResponse.Body = io.NopCloser(bytes.NewBuffer(localVarBody))
 	if err != nil {
-		return localVarReturnValue, localVarHTTPResponse, err
+		return localVarHTTPResponse, err
 	}
 
 	if localVarHTTPResponse.StatusCode >= 300 {
@@ -390,64 +351,60 @@ func (a *WalletCardsAPIService) AdditionalSettingsExecute(r ApiAdditionalSetting
 			body:  localVarBody,
 			error: localVarHTTPResponse.Status,
 		}
-		return localVarReturnValue, localVarHTTPResponse, newErr
-	}
-
-	err = a.client.decode(&localVarReturnValue, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
-	if err != nil {
-		newErr := &GenericOpenAPIError{
-			body:  localVarBody,
-			error: err.Error(),
+		if localVarHTTPResponse.StatusCode == 404 {
+			var v []interface{}
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarHTTPResponse, newErr
+			}
+					newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+					newErr.model = v
 		}
-		return localVarReturnValue, localVarHTTPResponse, newErr
+		return localVarHTTPResponse, newErr
 	}
 
-	return localVarReturnValue, localVarHTTPResponse, nil
+	return localVarHTTPResponse, nil
 }
 
-type ApiPrepaidCardsLogRequest struct {
+type ApiPrepaidCardsLogDeprecatedRequest struct {
 	ctx context.Context
 	ApiService *WalletCardsAPIService
-	action *string
 }
 
-func (r ApiPrepaidCardsLogRequest) Action(action string) ApiPrepaidCardsLogRequest {
-	r.action = &action
-	return r
-}
-
-func (r ApiPrepaidCardsLogRequest) Execute() ([]interface{}, *http.Response, error) {
-	return r.ApiService.PrepaidCardsLogExecute(r)
+func (r ApiPrepaidCardsLogDeprecatedRequest) Execute() (*http.Response, error) {
+	return r.ApiService.PrepaidCardsLogDeprecatedExecute(r)
 }
 
 /*
-PrepaidCardsLog Prepaid card online log
+PrepaidCardsLogDeprecated Deprecated — returns 404
 
-Uploads or fetches the online log of prepaid card usage.
+The server no longer routes this path; requests get HTTP 404
+with an empty JSON array body. The NSmart app uses the unified
+v3 endpoint (`/publicapi/v3/api.php`).
+
 
  @param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
- @return ApiPrepaidCardsLogRequest
+ @return ApiPrepaidCardsLogDeprecatedRequest
 */
-func (a *WalletCardsAPIService) PrepaidCardsLog(ctx context.Context) ApiPrepaidCardsLogRequest {
-	return ApiPrepaidCardsLogRequest{
+func (a *WalletCardsAPIService) PrepaidCardsLogDeprecated(ctx context.Context) ApiPrepaidCardsLogDeprecatedRequest {
+	return ApiPrepaidCardsLogDeprecatedRequest{
 		ApiService: a,
 		ctx: ctx,
 	}
 }
 
 // Execute executes the request
-//  @return []interface{}
-func (a *WalletCardsAPIService) PrepaidCardsLogExecute(r ApiPrepaidCardsLogRequest) ([]interface{}, *http.Response, error) {
+func (a *WalletCardsAPIService) PrepaidCardsLogDeprecatedExecute(r ApiPrepaidCardsLogDeprecatedRequest) (*http.Response, error) {
 	var (
 		localVarHTTPMethod   = http.MethodPost
 		localVarPostBody     interface{}
 		formFiles            []formFile
-		localVarReturnValue  []interface{}
 	)
 
-	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "WalletCardsAPIService.PrepaidCardsLog")
+	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "WalletCardsAPIService.PrepaidCardsLogDeprecated")
 	if err != nil {
-		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
+		return nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
 	localVarPath := localBasePath + "/publicapi/v1/rest_options/android_prepaid_cards_log_online.php"
@@ -455,12 +412,9 @@ func (a *WalletCardsAPIService) PrepaidCardsLogExecute(r ApiPrepaidCardsLogReque
 	localVarHeaderParams := make(map[string]string)
 	localVarQueryParams := url.Values{}
 	localVarFormParams := url.Values{}
-	if r.action == nil {
-		return localVarReturnValue, nil, reportError("action is required and must be specified")
-	}
 
 	// to determine the Content-Type header
-	localVarHTTPContentTypes := []string{"application/x-www-form-urlencoded"}
+	localVarHTTPContentTypes := []string{}
 
 	// set Content-Type header
 	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
@@ -476,7 +430,6 @@ func (a *WalletCardsAPIService) PrepaidCardsLogExecute(r ApiPrepaidCardsLogReque
 	if localVarHTTPHeaderAccept != "" {
 		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
 	}
-	parameterAddToHeaderOrQuery(localVarFormParams, "action", r.action, "", "")
 	if r.ctx != nil {
 		// API Key Authentication
 		if auth, ok := r.ctx.Value(ContextAPIKeys).(map[string]APIKey); ok {
@@ -493,19 +446,19 @@ func (a *WalletCardsAPIService) PrepaidCardsLogExecute(r ApiPrepaidCardsLogReque
 	}
 	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
 	if err != nil {
-		return localVarReturnValue, nil, err
+		return nil, err
 	}
 
 	localVarHTTPResponse, err := a.client.callAPI(req)
 	if err != nil || localVarHTTPResponse == nil {
-		return localVarReturnValue, localVarHTTPResponse, err
+		return localVarHTTPResponse, err
 	}
 
 	localVarBody, err := io.ReadAll(localVarHTTPResponse.Body)
 	localVarHTTPResponse.Body.Close()
 	localVarHTTPResponse.Body = io.NopCloser(bytes.NewBuffer(localVarBody))
 	if err != nil {
-		return localVarReturnValue, localVarHTTPResponse, err
+		return localVarHTTPResponse, err
 	}
 
 	if localVarHTTPResponse.StatusCode >= 300 {
@@ -513,17 +466,18 @@ func (a *WalletCardsAPIService) PrepaidCardsLogExecute(r ApiPrepaidCardsLogReque
 			body:  localVarBody,
 			error: localVarHTTPResponse.Status,
 		}
-		return localVarReturnValue, localVarHTTPResponse, newErr
-	}
-
-	err = a.client.decode(&localVarReturnValue, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
-	if err != nil {
-		newErr := &GenericOpenAPIError{
-			body:  localVarBody,
-			error: err.Error(),
+		if localVarHTTPResponse.StatusCode == 404 {
+			var v []interface{}
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarHTTPResponse, newErr
+			}
+					newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+					newErr.model = v
 		}
-		return localVarReturnValue, localVarHTTPResponse, newErr
+		return localVarHTTPResponse, newErr
 	}
 
-	return localVarReturnValue, localVarHTTPResponse, nil
+	return localVarHTTPResponse, nil
 }

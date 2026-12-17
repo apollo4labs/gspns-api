@@ -2,9 +2,9 @@
 /* eslint-disable */
 /**
  * GSPNS / NSmart Public Transport API (Novi Sad)
- * Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * real-time vehicle positions and arrival predictions per station, * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * `announcement.php` returns `[{\"success\":false,\"code\":3}]` for an unknown   `station_uid`. For a *known* station with nothing due it returns a single   placeholder entry (`{\"just_coordinates\":\"1\", ...}`) instead of an empty array. * A vehicle without a GPS fix is reported at `lat: \"0.00000000\"`, `lng: \"0.00000000\"`   (often with an empty `garageNo`) — treat `0,0` as \"position unknown\". * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * `ibfm=TM00000` means \"all lines\"; pass a line code (e.g. `7A`) to filter. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes. 
+ * Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * The old realtime endpoint (`announcement.php`) is gone (HTTP 403). * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes.  ## 2026-12 API changes  * `GET /publicapi/v1/networkextended.php` (no parameters) and `POST` with a   form or JSON `action` parameter still work. * `GET /publicapi/v1/networkextended.php?action=...` now returns `403 Forbidden`. * `/publicapi/v1/announcement/announcement.php` now returns `403 Forbidden` (endpoint removed). * The `rest_options/_*` endpoints other than `android_login.php` now return `404` with body `[]`. * `/api/api.php` responds with plain text `ERROR_MISSING_PARAMETERS`. * New unified endpoint `/publicapi/v3/api.php` (POST, form-encoded body; the app also   repeats parameters in the query string) discovered in the NSmart 6.59 APK;   unauthenticated requests get `401 Unauthorized`. 
  *
- * The version of the OpenAPI document: 1.2.0
+ * The version of the OpenAPI document: 2.0.0
  * 
  *
  * NOTE: This class is auto generated by OpenAPI Generator (https://openapi-generator.tech).
@@ -13,43 +13,6 @@
  */
 
 import * as runtime from '../runtime';
-import {
-    type ApiStatus,
-    ApiStatusFromJSON,
-    ApiStatusToJSON,
-} from '../models/ApiStatus';
-
-export interface AddOrConnectCardRequest {
-    /**
-     * 
-     */
-    action: string;
-    /**
-     * UID of the physical card being connected.
-     */
-    cardUid?: string;
-}
-
-export interface AdditionalOptionsRequest {
-    /**
-     * Option action verb.
-     */
-    action: string;
-}
-
-export interface AdditionalSettingsRequest {
-    /**
-     * 
-     */
-    action: string;
-}
-
-export interface PrepaidCardsLogRequest {
-    /**
-     * 
-     */
-    action: string;
-}
 
 /**
  * 
@@ -57,44 +20,15 @@ export interface PrepaidCardsLogRequest {
 export class WalletCardsApi extends runtime.BaseAPI {
 
     /**
-     * Creates request options for addOrConnectCard without sending the request
+     * Creates request options for addOrConnectCardDeprecated without sending the request
      */
-    async addOrConnectCardRequestOpts(requestParameters: AddOrConnectCardRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['action'] == null) {
-            throw new runtime.RequiredError(
-                'action',
-                'Required parameter "action" was null or undefined when calling addOrConnectCard().'
-            );
-        }
-
+    async addOrConnectCardDeprecatedRequestOpts(): Promise<runtime.RequestOpts> {
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
 
         if (this.configuration && this.configuration.apiKey) {
             headerParameters["X-Api-Authentication"] = await this.configuration.apiKey("X-Api-Authentication"); // ApiKeyAuth authentication
-        }
-
-        const consumes: runtime.Consume[] = [
-            { contentType: 'application/x-www-form-urlencoded' },
-        ];
-        // @ts-ignore: canConsumeForm may be unused
-        const canConsumeForm = runtime.canConsumeForm(consumes);
-
-        let formParams: { append(param: string, value: any): any };
-        let useForm = false;
-        if (useForm) {
-            formParams = new FormData();
-        } else {
-            formParams = new URLSearchParams();
-        }
-
-        if (requestParameters['action'] != null) {
-            formParams.append('action', requestParameters['action'] as any);
-        }
-
-        if (requestParameters['cardUid'] != null) {
-            formParams.append('card_uid', requestParameters['cardUid'] as any);
         }
 
 
@@ -105,65 +39,38 @@ export class WalletCardsApi extends runtime.BaseAPI {
             method: 'POST',
             headers: headerParameters,
             query: queryParameters,
-            body: formParams,
         };
     }
 
     /**
-     * Attaches a physical NFC card or prepaid card to the user\'s account.
-     * Add or connect a transport card
+     * The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (`/publicapi/v3/api.php`). 
+     * Deprecated — returns 404
      */
-    async addOrConnectCardRaw(requestParameters: AddOrConnectCardRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<ApiStatus>> {
-        const requestOptions = await this.addOrConnectCardRequestOpts(requestParameters);
+    async addOrConnectCardDeprecatedRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        const requestOptions = await this.addOrConnectCardDeprecatedRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ApiStatusFromJSON(jsonValue));
+        return new runtime.VoidApiResponse(response);
     }
 
     /**
-     * Attaches a physical NFC card or prepaid card to the user\'s account.
-     * Add or connect a transport card
+     * The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (`/publicapi/v3/api.php`). 
+     * Deprecated — returns 404
      */
-    async addOrConnectCard(requestParameters: AddOrConnectCardRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ApiStatus> {
-        const response = await this.addOrConnectCardRaw(requestParameters, initOverrides);
-        return await response.value();
+    async addOrConnectCardDeprecated(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.addOrConnectCardDeprecatedRaw(initOverrides);
     }
 
     /**
-     * Creates request options for additionalOptions without sending the request
+     * Creates request options for additionalOptionsDeprecated without sending the request
      */
-    async additionalOptionsRequestOpts(requestParameters: AdditionalOptionsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['action'] == null) {
-            throw new runtime.RequiredError(
-                'action',
-                'Required parameter "action" was null or undefined when calling additionalOptions().'
-            );
-        }
-
+    async additionalOptionsDeprecatedRequestOpts(): Promise<runtime.RequestOpts> {
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
 
         if (this.configuration && this.configuration.apiKey) {
             headerParameters["X-Api-Authentication"] = await this.configuration.apiKey("X-Api-Authentication"); // ApiKeyAuth authentication
-        }
-
-        const consumes: runtime.Consume[] = [
-            { contentType: 'application/x-www-form-urlencoded' },
-        ];
-        // @ts-ignore: canConsumeForm may be unused
-        const canConsumeForm = runtime.canConsumeForm(consumes);
-
-        let formParams: { append(param: string, value: any): any };
-        let useForm = false;
-        if (useForm) {
-            formParams = new FormData();
-        } else {
-            formParams = new URLSearchParams();
-        }
-
-        if (requestParameters['action'] != null) {
-            formParams.append('action', requestParameters['action'] as any);
         }
 
 
@@ -174,65 +81,38 @@ export class WalletCardsApi extends runtime.BaseAPI {
             method: 'POST',
             headers: headerParameters,
             query: queryParameters,
-            body: formParams,
         };
     }
 
     /**
-     * Dispatcher for extra options (prepaid cards, additional settings). Observed to return `[]` for unknown `action` values. Real action verbs are embedded in the NSmart APK (card types, existing NFC/paper cards, online QR codes…). 
-     * Additional card/ticket options
+     * The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (`/publicapi/v3/api.php`). 
+     * Deprecated — returns 404
      */
-    async additionalOptionsRaw(requestParameters: AdditionalOptionsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<any>>> {
-        const requestOptions = await this.additionalOptionsRequestOpts(requestParameters);
+    async additionalOptionsDeprecatedRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        const requestOptions = await this.additionalOptionsDeprecatedRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse<any>(response);
+        return new runtime.VoidApiResponse(response);
     }
 
     /**
-     * Dispatcher for extra options (prepaid cards, additional settings). Observed to return `[]` for unknown `action` values. Real action verbs are embedded in the NSmart APK (card types, existing NFC/paper cards, online QR codes…). 
-     * Additional card/ticket options
+     * The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (`/publicapi/v3/api.php`). 
+     * Deprecated — returns 404
      */
-    async additionalOptions(requestParameters: AdditionalOptionsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<any>> {
-        const response = await this.additionalOptionsRaw(requestParameters, initOverrides);
-        return await response.value();
+    async additionalOptionsDeprecated(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.additionalOptionsDeprecatedRaw(initOverrides);
     }
 
     /**
-     * Creates request options for additionalSettings without sending the request
+     * Creates request options for additionalSettingsDeprecated without sending the request
      */
-    async additionalSettingsRequestOpts(requestParameters: AdditionalSettingsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['action'] == null) {
-            throw new runtime.RequiredError(
-                'action',
-                'Required parameter "action" was null or undefined when calling additionalSettings().'
-            );
-        }
-
+    async additionalSettingsDeprecatedRequestOpts(): Promise<runtime.RequestOpts> {
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
 
         if (this.configuration && this.configuration.apiKey) {
             headerParameters["X-Api-Authentication"] = await this.configuration.apiKey("X-Api-Authentication"); // ApiKeyAuth authentication
-        }
-
-        const consumes: runtime.Consume[] = [
-            { contentType: 'application/x-www-form-urlencoded' },
-        ];
-        // @ts-ignore: canConsumeForm may be unused
-        const canConsumeForm = runtime.canConsumeForm(consumes);
-
-        let formParams: { append(param: string, value: any): any };
-        let useForm = false;
-        if (useForm) {
-            formParams = new FormData();
-        } else {
-            formParams = new URLSearchParams();
-        }
-
-        if (requestParameters['action'] != null) {
-            formParams.append('action', requestParameters['action'] as any);
         }
 
 
@@ -243,65 +123,38 @@ export class WalletCardsApi extends runtime.BaseAPI {
             method: 'POST',
             headers: headerParameters,
             query: queryParameters,
-            body: formParams,
         };
     }
 
     /**
-     * Dispatcher for additional user/operator settings. Returns `[]` for unknown actions.
-     * Additional settings
+     * The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (`/publicapi/v3/api.php`). 
+     * Deprecated — returns 404
      */
-    async additionalSettingsRaw(requestParameters: AdditionalSettingsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<any>>> {
-        const requestOptions = await this.additionalSettingsRequestOpts(requestParameters);
+    async additionalSettingsDeprecatedRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        const requestOptions = await this.additionalSettingsDeprecatedRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse<any>(response);
+        return new runtime.VoidApiResponse(response);
     }
 
     /**
-     * Dispatcher for additional user/operator settings. Returns `[]` for unknown actions.
-     * Additional settings
+     * The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (`/publicapi/v3/api.php`). 
+     * Deprecated — returns 404
      */
-    async additionalSettings(requestParameters: AdditionalSettingsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<any>> {
-        const response = await this.additionalSettingsRaw(requestParameters, initOverrides);
-        return await response.value();
+    async additionalSettingsDeprecated(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.additionalSettingsDeprecatedRaw(initOverrides);
     }
 
     /**
-     * Creates request options for prepaidCardsLog without sending the request
+     * Creates request options for prepaidCardsLogDeprecated without sending the request
      */
-    async prepaidCardsLogRequestOpts(requestParameters: PrepaidCardsLogRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['action'] == null) {
-            throw new runtime.RequiredError(
-                'action',
-                'Required parameter "action" was null or undefined when calling prepaidCardsLog().'
-            );
-        }
-
+    async prepaidCardsLogDeprecatedRequestOpts(): Promise<runtime.RequestOpts> {
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
 
         if (this.configuration && this.configuration.apiKey) {
             headerParameters["X-Api-Authentication"] = await this.configuration.apiKey("X-Api-Authentication"); // ApiKeyAuth authentication
-        }
-
-        const consumes: runtime.Consume[] = [
-            { contentType: 'application/x-www-form-urlencoded' },
-        ];
-        // @ts-ignore: canConsumeForm may be unused
-        const canConsumeForm = runtime.canConsumeForm(consumes);
-
-        let formParams: { append(param: string, value: any): any };
-        let useForm = false;
-        if (useForm) {
-            formParams = new FormData();
-        } else {
-            formParams = new URLSearchParams();
-        }
-
-        if (requestParameters['action'] != null) {
-            formParams.append('action', requestParameters['action'] as any);
         }
 
 
@@ -312,28 +165,26 @@ export class WalletCardsApi extends runtime.BaseAPI {
             method: 'POST',
             headers: headerParameters,
             query: queryParameters,
-            body: formParams,
         };
     }
 
     /**
-     * Uploads or fetches the online log of prepaid card usage.
-     * Prepaid card online log
+     * The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (`/publicapi/v3/api.php`). 
+     * Deprecated — returns 404
      */
-    async prepaidCardsLogRaw(requestParameters: PrepaidCardsLogRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<any>>> {
-        const requestOptions = await this.prepaidCardsLogRequestOpts(requestParameters);
+    async prepaidCardsLogDeprecatedRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        const requestOptions = await this.prepaidCardsLogDeprecatedRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse<any>(response);
+        return new runtime.VoidApiResponse(response);
     }
 
     /**
-     * Uploads or fetches the online log of prepaid card usage.
-     * Prepaid card online log
+     * The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (`/publicapi/v3/api.php`). 
+     * Deprecated — returns 404
      */
-    async prepaidCardsLog(requestParameters: PrepaidCardsLogRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<any>> {
-        const response = await this.prepaidCardsLogRaw(requestParameters, initOverrides);
-        return await response.value();
+    async prepaidCardsLogDeprecated(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.prepaidCardsLogDeprecatedRaw(initOverrides);
     }
 
 }

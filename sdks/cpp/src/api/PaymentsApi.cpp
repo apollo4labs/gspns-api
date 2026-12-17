@@ -1,10 +1,10 @@
 /**
  * GSPNS / NSmart Public Transport API (Novi Sad)
- * Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * real-time vehicle positions and arrival predictions per station, * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * `announcement.php` returns `[{\"success\":false,\"code\":3}]` for an unknown   `station_uid`. For a *known* station with nothing due it returns a single   placeholder entry (`{\"just_coordinates\":\"1\", ...}`) instead of an empty array. * A vehicle without a GPS fix is reported at `lat: \"0.00000000\"`, `lng: \"0.00000000\"`   (often with an empty `garageNo`) — treat `0,0` as \"position unknown\". * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * `ibfm=TM00000` means \"all lines\"; pass a line code (e.g. `7A`) to filter. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes. 
+ * Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * The old realtime endpoint (`announcement.php`) is gone (HTTP 403). * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes.  ## 2026-12 API changes  * `GET /publicapi/v1/networkextended.php` (no parameters) and `POST` with a   form or JSON `action` parameter still work. * `GET /publicapi/v1/networkextended.php?action=...` now returns `403 Forbidden`. * `/publicapi/v1/announcement/announcement.php` now returns `403 Forbidden` (endpoint removed). * The `rest_options/_*` endpoints other than `android_login.php` now return `404` with body `[]`. * `/api/api.php` responds with plain text `ERROR_MISSING_PARAMETERS`. * New unified endpoint `/publicapi/v3/api.php` (POST, form-encoded body; the app also   repeats parameters in the query string) discovered in the NSmart 6.59 APK;   unauthenticated requests get `401 Unauthorized`. 
  *
- * The version of the OpenAPI document: 1.2.0
+ * The version of the OpenAPI document: 2.0.0
  *
- * NOTE: This class is auto generated by OpenAPI-Generator 7.26.0-SNAPSHOT.
+ * NOTE: This class is auto generated by OpenAPI-Generator 7.29.0-SNAPSHOT.
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
@@ -35,7 +35,7 @@ PaymentsApi::~PaymentsApi()
 {
 }
 
-pplx::task<std::shared_ptr<Object>> PaymentsApi::allsecurePayment(utility::string_t action) const
+pplx::task<void> PaymentsApi::allsecurePaymentDeprecated() const
 {
 
 
@@ -69,17 +69,13 @@ pplx::task<std::shared_ptr<Object>> PaymentsApi::allsecurePayment(utility::strin
     }
     else
     {
-        throw ApiException(400, utility::conversions::to_string_t("PaymentsApi->allsecurePayment does not produce any supported media type"));
+        throw ApiException(400, utility::conversions::to_string_t("PaymentsApi->allsecurePaymentDeprecated does not produce any supported media type"));
     }
 
     localVarHeaderParams[utility::conversions::to_string_t("Accept")] = localVarResponseHttpContentType;
 
     std::unordered_set<utility::string_t> localVarConsumeHttpContentTypes;
-    localVarConsumeHttpContentTypes.insert( utility::conversions::to_string_t("application/x-www-form-urlencoded") );
 
-    {
-        localVarFormParams[ utility::conversions::to_string_t("action") ] = ApiClient::parameterToString(action);
-    }
 
     std::shared_ptr<IHttpBody> localVarHttpBody;
     utility::string_t localVarRequestHttpContentType;
@@ -100,7 +96,7 @@ pplx::task<std::shared_ptr<Object>> PaymentsApi::allsecurePayment(utility::strin
     }
     else
     {
-        throw ApiException(415, utility::conversions::to_string_t("PaymentsApi->allsecurePayment does not consume any supported media type"));
+        throw ApiException(415, utility::conversions::to_string_t("PaymentsApi->allsecurePaymentDeprecated does not consume any supported media type"));
     }
 
     // authentication (ApiKeyAuth) required
@@ -128,7 +124,7 @@ pplx::task<std::shared_ptr<Object>> PaymentsApi::allsecurePayment(utility::strin
         if (localVarResponse.status_code() >= 400)
         {
             throw ApiException(localVarResponse.status_code()
-                , utility::conversions::to_string_t("error calling allsecurePayment: ") + localVarResponse.reason_phrase()
+                , utility::conversions::to_string_t("error calling allsecurePaymentDeprecated: ") + localVarResponse.reason_phrase()
                 , std::make_shared<std::stringstream>(localVarResponse.extract_utf8string(true).get()));
         }
 
@@ -139,7 +135,7 @@ pplx::task<std::shared_ptr<Object>> PaymentsApi::allsecurePayment(utility::strin
             if( localVarContentType.find(localVarResponseHttpContentType) == std::string::npos )
             {
                 throw ApiException(500
-                    , utility::conversions::to_string_t("error calling allsecurePayment: unexpected response type: ") + localVarContentType
+                    , utility::conversions::to_string_t("error calling allsecurePaymentDeprecated: unexpected response type: ") + localVarContentType
                     , std::make_shared<std::stringstream>(localVarResponse.extract_utf8string(true).get()));
             }
         }
@@ -148,25 +144,7 @@ pplx::task<std::shared_ptr<Object>> PaymentsApi::allsecurePayment(utility::strin
     })
     .then([=, this](utility::string_t localVarResponse)
     {
-        std::shared_ptr<Object> localVarResult(new Object());
-
-        if(localVarResponseHttpContentType == utility::conversions::to_string_t("application/json"))
-        {
-            web::json::value localVarJson = web::json::value::parse(localVarResponse);
-
-            ModelBase::fromJson(localVarJson, localVarResult);
-        }
-        // else if(localVarResponseHttpContentType == utility::conversions::to_string_t("multipart/form-data"))
-        // {
-        // TODO multipart response parsing
-        // }
-        else
-        {
-            throw ApiException(500
-                , utility::conversions::to_string_t("error calling allsecurePayment: unsupported response type"));
-        }
-
-        return localVarResult;
+        return void();
     });
 }
 

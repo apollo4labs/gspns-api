@@ -1,8 +1,6 @@
 /* tslint:disable */
 /* eslint-disable */
 export * from './AccountAction200Response';
-export * from './Announcement';
-export * from './AnnouncementAllStationsInner';
 export * from './ApiStatus';
 export * from './City';
 export * from './CityCountry';
@@ -17,4 +15,4 @@ export * from './NetworkSmartParking';
 export * from './Station';
 export * from './StationCoordinates';
 export * from './StationLinesForStationAdditionalDataInner';
-export * from './VehiclePosition';
+export * from './V3ApiDispatcher200Response';

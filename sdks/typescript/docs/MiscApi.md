@@ -14,7 +14,7 @@ All URIs are relative to *https://online.nsmart.rs*
 
 Generic internal API dispatcher
 
-Legacy/generic dispatcher. Responds with plain text &#x60;ERROR_MISSING_PARAMETERS&#x60; when the &#x60;ACTION&#x60; parameter is missing. Behaviour with valid actions is unknown — this endpoint is used by the web front-end. 
+Legacy/generic dispatcher. Responds with plain text &#x60;ERROR_MISSING_PARAMETERS&#x60; for all observed requests (with or without the &#x60;ACTION&#x60; parameter). Behaviour with valid actions is unknown. 
 
 ### Example
 

@@ -4,15 +4,15 @@ All URIs are relative to *https://online.nsmart.rs*
 
 Method | HTTP request | Description
 ------------- | ------------- | -------------
-[**AllsecurePayment**](PaymentsAPI.md#AllsecurePayment) | **Post** /publicapi/v1/rest_options/android_allsecure.php | AllSecure payment operations
+[**AllsecurePaymentDeprecated**](PaymentsAPI.md#AllsecurePaymentDeprecated) | **Post** /publicapi/v1/rest_options/android_allsecure.php | Deprecated — returns 404
 
 
 
-## AllsecurePayment
+## AllsecurePaymentDeprecated
 
-> map[string]interface{} AllsecurePayment(ctx).Action(action).Execute()
+> AllsecurePaymentDeprecated(ctx).Execute()
 
-AllSecure payment operations
+Deprecated — returns 404
 
 
 
@@ -29,36 +29,29 @@ import (
 )
 
 func main() {
-	action := "action_example" // string | e.g. validate, finalize, check_status
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
-	resp, r, err := apiClient.PaymentsAPI.AllsecurePayment(context.Background()).Action(action).Execute()
+	r, err := apiClient.PaymentsAPI.AllsecurePaymentDeprecated(context.Background()).Execute()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error when calling `PaymentsAPI.AllsecurePayment``: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Error when calling `PaymentsAPI.AllsecurePaymentDeprecated``: %v\n", err)
 		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
 	}
-	// response from `AllsecurePayment`: map[string]interface{}
-	fmt.Fprintf(os.Stdout, "Response from `PaymentsAPI.AllsecurePayment`: %v\n", resp)
 }
 ```
 
 ### Path Parameters
 
-
+This endpoint does not need any parameter.
 
 ### Other Parameters
 
-Other parameters are passed through a pointer to a apiAllsecurePaymentRequest struct via the builder pattern
+Other parameters are passed through a pointer to a apiAllsecurePaymentDeprecatedRequest struct via the builder pattern
 
-
-Name | Type | Description  | Notes
-------------- | ------------- | ------------- | -------------
- **action** | **string** | e.g. validate, finalize, check_status | 
 
 ### Return type
 
-**map[string]interface{}**
+ (empty response body)
 
 ### Authorization
 
@@ -66,7 +59,7 @@ Name | Type | Description  | Notes
 
 ### HTTP request headers
 
-- **Content-Type**: application/x-www-form-urlencoded
+- **Content-Type**: Not defined
 - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints)

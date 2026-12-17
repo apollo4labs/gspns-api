@@ -1,10 +1,10 @@
 /**
  * GSPNS / NSmart Public Transport API (Novi Sad)
- * Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * real-time vehicle positions and arrival predictions per station, * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * `announcement.php` returns `[{\"success\":false,\"code\":3}]` for an unknown   `station_uid`. For a *known* station with nothing due it returns a single   placeholder entry (`{\"just_coordinates\":\"1\", ...}`) instead of an empty array. * A vehicle without a GPS fix is reported at `lat: \"0.00000000\"`, `lng: \"0.00000000\"`   (often with an empty `garageNo`) — treat `0,0` as \"position unknown\". * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * `ibfm=TM00000` means \"all lines\"; pass a line code (e.g. `7A`) to filter. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes. 
+ * Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * The old realtime endpoint (`announcement.php`) is gone (HTTP 403). * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes.  ## 2026-12 API changes  * `GET /publicapi/v1/networkextended.php` (no parameters) and `POST` with a   form or JSON `action` parameter still work. * `GET /publicapi/v1/networkextended.php?action=...` now returns `403 Forbidden`. * `/publicapi/v1/announcement/announcement.php` now returns `403 Forbidden` (endpoint removed). * The `rest_options/_*` endpoints other than `android_login.php` now return `404` with body `[]`. * `/api/api.php` responds with plain text `ERROR_MISSING_PARAMETERS`. * New unified endpoint `/publicapi/v3/api.php` (POST, form-encoded body; the app also   repeats parameters in the query string) discovered in the NSmart 6.59 APK;   unauthenticated requests get `401 Unauthorized`. 
  *
- * The version of the OpenAPI document: 1.2.0
+ * The version of the OpenAPI document: 2.0.0
  *
- * NOTE: This class is auto generated by OpenAPI-Generator 7.26.0-SNAPSHOT.
+ * NOTE: This class is auto generated by OpenAPI-Generator 7.29.0-SNAPSHOT.
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
@@ -25,6 +25,7 @@
 #include "jgsp/model/ApiStatus.h"
 #include "jgsp/model/GetNetwork_request.h"
 #include "jgsp/model/Network.h"
+#include "jgsp/model/V3ApiDispatcher_200_response.h"
 #include <cpprest/details/basic_types.h>
 #include <boost/optional.hpp>
 
@@ -49,21 +50,57 @@ public:
     /// Get the full transport network (cities with stations)
     /// </summary>
     /// <remarks>
-    /// Returns every city served by the network, each with its station IDs, \&quot;pairs\&quot; (line pair IDs per station), default station, coordinates and country.  **Novi Sad** is city &#x60;id: 72&#x60; with &#x60;452&#x60; stations (default station &#x60;7&#x60;).  ⚠️ The response body is ~1.2 MB and the server can corrupt/truncate it mid-stream — re-request on parse failure (see info section). 
+    /// Returns every city served by the network, each with its station IDs, \&quot;pairs\&quot; (line pair IDs per station), default station, coordinates and country.  **Novi Sad** is city &#x60;id: 72&#x60; with &#x60;454&#x60; stations (default station &#x60;7&#x60;).  ⚠️ The response body is ~1.2 MB and the server can corrupt/truncate it mid-stream — re-request on parse failure (see info section). 
     /// </remarks>
     /// <param name="getNetworkRequest"></param>
     pplx::task<std::shared_ptr<Network>> getNetwork(
         std::shared_ptr<GetNetwork_request> getNetworkRequest
     ) const;
     /// <summary>
-    /// Get the transport network (GET variant)
+    /// Get the transport network (GET variant, no parameters)
     /// </summary>
     /// <remarks>
-    /// Same as POST but with the action passed as a query parameter. **Note:** as of September 2026 the server returned &#x60;403 Forbidden&#x60; for unauthenticated GET requests without the API key; with the key it works. Kept for completeness. 
+    /// Same as POST but without a request body. **Note:** passing a query parameter (e.g. &#x60;action&#x3D;...&#x60;) makes the server return &#x60;403 Forbidden&#x60;; with no parameters it returns the full network payload. 
     /// </remarks>
-    /// <param name="action"></param>
     pplx::task<std::shared_ptr<Network>> getNetworkGet(
-        utility::string_t action
+    ) const;
+    /// <summary>
+    /// Unified NSmart API dispatcher (v3)
+    /// </summary>
+    /// <remarks>
+    /// Single endpoint used by the NSmart app (6.59+). All API calls are routed here as **POST** requests with an &#x60;application/x-www-form-urlencoded&#x60; body (the APK&#39;s Retrofit interfaces are form-encoded POSTs: &#x60;Content-Type: application/x-www-form-urlencoded&#x60; plus the static &#x60;X-Api-Authentication&#x60; key). Some manual call sites in the APK additionally repeat the same parameters in the URL query string. Recovered by decompiling the NSmart APK; not yet usable from outside because unauthenticated requests are rejected with &#x60;401 Unauthorized&#x60;. Known action verbs include: get_cities_extended, get_cities_extended_zip, get_timetable, get_timetable_for_stations, get_user_info, get_user_live_address, get_favourite_stations, get_user_credit_cards, get_news, get_surveys, get_votings, get_articles_for_sale, get_allsecure_info, get_relation_stations, get_passenger_line_json_data, get_gtfs_alerts, validate_transaction, finalize_transaction, and realtime actions (data_bulletin, line_route, route_insight) which send an encrypted &#x60;base&#x60; parameter. Some operations require an &#x60;X-API-INTEGRITY&#x60; header (App Check / Play Integrity token) in addition to the static &#x60;X-Api-Authentication&#x60; key, and some require a valid &#x60;session_id&#x60;. 
+    /// </remarks>
+    /// <param name="action">Action verb selecting the operation.</param>
+    /// <param name="sessionId">Session identifier obtained after login (required for user-scoped actions). (optional, default to utility::conversions::to_string_t(&quot;&quot;))</param>
+    /// <param name="ibfm">Operator/company code (e.g. &#x60;TM000001&#x60;). (optional, default to utility::conversions::to_string_t(&quot;&quot;))</param>
+    /// <param name="base">Encrypted payload used by realtime actions (data_bulletin, line_route). (optional, default to utility::conversions::to_string_t(&quot;&quot;))</param>
+    /// <param name="stationId"> (optional, default to 0)</param>
+    /// <param name="stationUid"> (optional, default to 0)</param>
+    /// <param name="lineNumber"> (optional, default to utility::conversions::to_string_t(&quot;&quot;))</param>
+    /// <param name="lineNumberForDisplay"> (optional, default to utility::conversions::to_string_t(&quot;&quot;))</param>
+    /// <param name="date"> (optional, default to utility::conversions::to_string_t(&quot;&quot;))</param>
+    /// <param name="time"> (optional, default to utility::conversions::to_string_t(&quot;&quot;))</param>
+    /// <param name="directionIdForDisplay"> (optional, default to utility::conversions::to_string_t(&quot;&quot;))</param>
+    /// <param name="startStationId"> (optional, default to 0)</param>
+    /// <param name="stationFrom"> (optional, default to 0)</param>
+    /// <param name="stationTo"> (optional, default to 0)</param>
+    /// <param name="version"> (optional, default to utility::conversions::to_string_t(&quot;&quot;))</param>
+    pplx::task<std::shared_ptr<V3ApiDispatcher_200_response>> v3ApiDispatcher(
+        utility::string_t action,
+        boost::optional<utility::string_t> sessionId,
+        boost::optional<utility::string_t> ibfm,
+        boost::optional<utility::string_t> base,
+        boost::optional<int32_t> stationId,
+        boost::optional<int32_t> stationUid,
+        boost::optional<utility::string_t> lineNumber,
+        boost::optional<utility::string_t> lineNumberForDisplay,
+        boost::optional<utility::string_t> date,
+        boost::optional<utility::string_t> time,
+        boost::optional<utility::string_t> directionIdForDisplay,
+        boost::optional<int32_t> startStationId,
+        boost::optional<int32_t> stationFrom,
+        boost::optional<int32_t> stationTo,
+        boost::optional<utility::string_t> version
     ) const;
 
 protected:

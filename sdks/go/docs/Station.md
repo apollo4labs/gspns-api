@@ -4,7 +4,7 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**Id** | **int32** | Station ID — the value used as &#x60;station_uid&#x60; and in &#x60;Line.all_stations&#x60;. | 
+**Id** | **int32** | Station ID — the value used in &#x60;Line.all_stations&#x60;. | 
 **Name** | **string** |  | 
 **StationId** | Pointer to **string** | Operator&#39;s own station code (not the numeric &#x60;id&#x60;). | [optional] 
 **Slugs** | Pointer to **string** |  | [optional] 

@@ -5,9 +5,9 @@
 """
     GSPNS / NSmart Public Transport API (Novi Sad)
 
-    Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * real-time vehicle positions and arrival predictions per station, * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * `announcement.php` returns `[{\"success\":false,\"code\":3}]` for an unknown   `station_uid`. For a *known* station with nothing due it returns a single   placeholder entry (`{\"just_coordinates\":\"1\", ...}`) instead of an empty array. * A vehicle without a GPS fix is reported at `lat: \"0.00000000\"`, `lng: \"0.00000000\"`   (often with an empty `garageNo`) — treat `0,0` as \"position unknown\". * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * `ibfm=TM00000` means \"all lines\"; pass a line code (e.g. `7A`) to filter. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes. 
+    Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * The old realtime endpoint (`announcement.php`) is gone (HTTP 403). * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes.  ## 2026-12 API changes  * `GET /publicapi/v1/networkextended.php` (no parameters) and `POST` with a   form or JSON `action` parameter still work. * `GET /publicapi/v1/networkextended.php?action=...` now returns `403 Forbidden`. * `/publicapi/v1/announcement/announcement.php` now returns `403 Forbidden` (endpoint removed). * The `rest_options/*` endpoints other than `android_login.php` now return `404` with body `[]`. * `/api/api.php` responds with plain text `ERROR_MISSING_PARAMETERS`. * New unified endpoint `/publicapi/v3/api.php` (POST, form-encoded body; the app also   repeats parameters in the query string) discovered in the NSmart 6.59 APK;   unauthenticated requests get `401 Unauthorized`. 
 
-    The version of the OpenAPI document: 1.2.0
+    The version of the OpenAPI document: 2.0.0
     Generated by OpenAPI Generator (https://openapi-generator.tech)
 
     Do not edit the class manually.
@@ -22,8 +22,8 @@ __all__ = [
     "MiscApi",
     "NetworkApi",
     "PaymentsApi",
-    "RealtimeApi",
     "WalletCardsApi",
+    "DefaultApi",
     "ApiResponse",
     "ApiClient",
     "Configuration",
@@ -33,9 +33,14 @@ __all__ = [
     "ApiKeyError",
     "ApiAttributeError",
     "ApiException",
+    "BadRequestException",
+    "NotFoundException",
+    "UnauthorizedException",
+    "ForbiddenException",
+    "ServiceException",
+    "ConflictException",
+    "UnprocessableEntityException",
     "AccountAction200Response",
-    "Announcement",
-    "AnnouncementAllStationsInner",
     "ApiStatus",
     "City",
     "CityCountry",
@@ -50,7 +55,7 @@ __all__ = [
     "Station",
     "StationCoordinates",
     "StationLinesForStationAdditionalDataInner",
-    "VehiclePosition",
+    "V3ApiDispatcher200Response",
 ]
 
 # import apis into sdk package
@@ -58,8 +63,8 @@ from jgsp_client.api.account_api import AccountApi as AccountApi
 from jgsp_client.api.misc_api import MiscApi as MiscApi
 from jgsp_client.api.network_api import NetworkApi as NetworkApi
 from jgsp_client.api.payments_api import PaymentsApi as PaymentsApi
-from jgsp_client.api.realtime_api import RealtimeApi as RealtimeApi
 from jgsp_client.api.wallet_cards_api import WalletCardsApi as WalletCardsApi
+from jgsp_client.api.default_api import DefaultApi as DefaultApi
 
 # import ApiClient
 from jgsp_client.api_response import ApiResponse as ApiResponse
@@ -71,11 +76,16 @@ from jgsp_client.exceptions import ApiValueError as ApiValueError
 from jgsp_client.exceptions import ApiKeyError as ApiKeyError
 from jgsp_client.exceptions import ApiAttributeError as ApiAttributeError
 from jgsp_client.exceptions import ApiException as ApiException
+from jgsp_client.exceptions import BadRequestException as BadRequestException
+from jgsp_client.exceptions import NotFoundException as NotFoundException
+from jgsp_client.exceptions import UnauthorizedException as UnauthorizedException
+from jgsp_client.exceptions import ForbiddenException as ForbiddenException
+from jgsp_client.exceptions import ServiceException as ServiceException
+from jgsp_client.exceptions import ConflictException as ConflictException
+from jgsp_client.exceptions import UnprocessableEntityException as UnprocessableEntityException
 
 # import models into sdk package
 from jgsp_client.models.account_action200_response import AccountAction200Response as AccountAction200Response
-from jgsp_client.models.announcement import Announcement as Announcement
-from jgsp_client.models.announcement_all_stations_inner import AnnouncementAllStationsInner as AnnouncementAllStationsInner
 from jgsp_client.models.api_status import ApiStatus as ApiStatus
 from jgsp_client.models.city import City as City
 from jgsp_client.models.city_country import CityCountry as CityCountry
@@ -90,5 +100,5 @@ from jgsp_client.models.network_smart_parking import NetworkSmartParking as Netw
 from jgsp_client.models.station import Station as Station
 from jgsp_client.models.station_coordinates import StationCoordinates as StationCoordinates
 from jgsp_client.models.station_lines_for_station_additional_data_inner import StationLinesForStationAdditionalDataInner as StationLinesForStationAdditionalDataInner
-from jgsp_client.models.vehicle_position import VehiclePosition as VehiclePosition
+from jgsp_client.models.v3_api_dispatcher200_response import V3ApiDispatcher200Response as V3ApiDispatcher200Response
 

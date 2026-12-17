@@ -6,7 +6,7 @@ A station (stop) from the network payload.
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**id** | **int** | Station ID — the value used as &#x60;station_uid&#x60; and in &#x60;Line.all_stations&#x60;. | 
+**id** | **int** | Station ID — the value used in &#x60;Line.all_stations&#x60;. | 
 **name** | **str** |  | 
 **station_id** | **str** | Operator&#39;s own station code (not the numeric &#x60;id&#x60;). | [optional] 
 **slugs** | **str** |  | [optional] 

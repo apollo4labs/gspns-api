@@ -14,14 +14,12 @@ include/jgsp/ModelBase.h
 include/jgsp/MultipartFormData.h
 include/jgsp/Object.h
 include/jgsp/api/AccountApi.h
+include/jgsp/api/DefaultApi.h
 include/jgsp/api/MiscApi.h
 include/jgsp/api/NetworkApi.h
 include/jgsp/api/PaymentsApi.h
-include/jgsp/api/RealtimeApi.h
 include/jgsp/api/WalletCardsApi.h
 include/jgsp/model/AccountAction_200_response.h
-include/jgsp/model/Announcement.h
-include/jgsp/model/Announcement_all_stations_inner.h
 include/jgsp/model/ApiStatus.h
 include/jgsp/model/City.h
 include/jgsp/model/City_country.h
@@ -36,7 +34,7 @@ include/jgsp/model/Network_smart_parking.h
 include/jgsp/model/Station.h
 include/jgsp/model/Station_coordinates.h
 include/jgsp/model/Station_lines_for_station_additional_data_inner.h
-include/jgsp/model/VehiclePosition.h
+include/jgsp/model/V3ApiDispatcher_200_response.h
 src/AnyType.cpp
 src/ApiClient.cpp
 src/ApiConfiguration.cpp
@@ -47,14 +45,12 @@ src/ModelBase.cpp
 src/MultipartFormData.cpp
 src/Object.cpp
 src/api/AccountApi.cpp
+src/api/DefaultApi.cpp
 src/api/MiscApi.cpp
 src/api/NetworkApi.cpp
 src/api/PaymentsApi.cpp
-src/api/RealtimeApi.cpp
 src/api/WalletCardsApi.cpp
 src/model/AccountAction_200_response.cpp
-src/model/Announcement.cpp
-src/model/Announcement_all_stations_inner.cpp
 src/model/ApiStatus.cpp
 src/model/City.cpp
 src/model/City_country.cpp
@@ -69,4 +65,4 @@ src/model/Network_smart_parking.cpp
 src/model/Station.cpp
 src/model/Station_coordinates.cpp
 src/model/Station_lines_for_station_additional_data_inner.cpp
-src/model/VehiclePosition.cpp
+src/model/V3ApiDispatcher_200_response.cpp

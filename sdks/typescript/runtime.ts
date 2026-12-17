@@ -2,9 +2,9 @@
 /* eslint-disable */
 /**
  * GSPNS / NSmart Public Transport API (Novi Sad)
- * Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * real-time vehicle positions and arrival predictions per station, * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * `announcement.php` returns `[{\"success\":false,\"code\":3}]` for an unknown   `station_uid`. For a *known* station with nothing due it returns a single   placeholder entry (`{\"just_coordinates\":\"1\", ...}`) instead of an empty array. * A vehicle without a GPS fix is reported at `lat: \"0.00000000\"`, `lng: \"0.00000000\"`   (often with an empty `garageNo`) — treat `0,0` as \"position unknown\". * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * `ibfm=TM00000` means \"all lines\"; pass a line code (e.g. `7A`) to filter. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes. 
+ * Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * The old realtime endpoint (`announcement.php`) is gone (HTTP 403). * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes.  ## 2026-12 API changes  * `GET /publicapi/v1/networkextended.php` (no parameters) and `POST` with a   form or JSON `action` parameter still work. * `GET /publicapi/v1/networkextended.php?action=...` now returns `403 Forbidden`. * `/publicapi/v1/announcement/announcement.php` now returns `403 Forbidden` (endpoint removed). * The `rest_options/_*` endpoints other than `android_login.php` now return `404` with body `[]`. * `/api/api.php` responds with plain text `ERROR_MISSING_PARAMETERS`. * New unified endpoint `/publicapi/v3/api.php` (POST, form-encoded body; the app also   repeats parameters in the query string) discovered in the NSmart 6.59 APK;   unauthenticated requests get `401 Unauthorized`. 
  *
- * The version of the OpenAPI document: 1.2.0
+ * The version of the OpenAPI document: 2.0.0
  * 
  *
  * NOTE: This class is auto generated by OpenAPI Generator (https://openapi-generator.tech).
@@ -12,7 +12,29 @@
  * Do not edit the class manually.
  */
 
-export const BASE_PATH = "https://online.nsmart.rs".replace(/\/+$/, "");
+export const BASE_PATH: string = "https://online.nsmart.rs".replace(/\/+$/, "");
+
+function encodeUtf8Binary(value: string): string {
+    if (typeof TextEncoder !== "undefined") {
+        const bytes = new TextEncoder().encode(value);
+        let binary = "";
+        for (let i = 0; i < bytes.length; i++) {
+            binary += String.fromCharCode(bytes[i]!);
+        }
+        return binary;
+    }
+
+    // Replace unpaired surrogates as TextEncoder does before percent-encoding.
+    const normalizedValue = value.replace(
+        /[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g,
+        chars => chars.length === 1 ? "\ufffd" : chars
+    );
+    return unescape(encodeURIComponent(normalizedValue));
+}
+
+export function encodeBasicAuth(username: string, password: string): string {
+    return btoa(encodeUtf8Binary(username + ":" + password));
+}
 
 export interface ConfigurationParameters {
     basePath?: string; // override base path
@@ -24,7 +46,7 @@ export interface ConfigurationParameters {
     apiKey?: string | Promise<string> | ((name: string) => string | Promise<string>); // parameter for apiKey security
     accessToken?: string | Promise<string> | ((name?: string, scopes?: string[]) => string | Promise<string>); // parameter for oauth2 security
     headers?: HTTPHeaders; //header params we want to use on every request
-    credentials?: RequestCredentials; //value for the credentials param we want to use on each request
+    credentials?: FetchCredentials; //value for the credentials param we want to use on each request
 }
 
 export class Configuration {
@@ -78,12 +100,12 @@ export class Configuration {
         return this.configuration.headers;
     }
 
-    get credentials(): RequestCredentials | undefined {
+    get credentials(): FetchCredentials | undefined {
         return this.configuration.credentials;
     }
 }
 
-export const DefaultConfig = new Configuration();
+export const DefaultConfig: Configuration = new Configuration();
 
 /**
  * This is the base class for all generated API classes.
@@ -93,22 +115,22 @@ export class BaseAPI {
     private static readonly jsonRegex = /^(:?application\/json|[^;/ \t]+\/[^;/ \t]+[+]json)[ \t]*(:?;.*)?$/i;
     private middleware: Middleware[];
 
-    constructor(protected configuration = DefaultConfig) {
+    constructor(protected configuration: Configuration = DefaultConfig) {
         this.middleware = configuration.middleware;
     }
 
-    withMiddleware<T extends BaseAPI>(this: T, ...middlewares: Middleware[]) {
+    withMiddleware<T extends BaseAPI>(this: T, ...middlewares: Middleware[]): T {
         const next = this.clone<T>();
         next.middleware = next.middleware.concat(...middlewares);
         return next;
     }
 
-    withPreMiddleware<T extends BaseAPI>(this: T, ...preMiddlewares: Array<Middleware['pre']>) {
+    withPreMiddleware<T extends BaseAPI>(this: T, ...preMiddlewares: Array<Middleware['pre']>): T {
         const middlewares = preMiddlewares.map((pre) => ({ pre }));
         return this.withMiddleware<T>(...middlewares);
     }
 
-    withPostMiddleware<T extends BaseAPI>(this: T, ...postMiddlewares: Array<Middleware['post']>) {
+    withPostMiddleware<T extends BaseAPI>(this: T, ...postMiddlewares: Array<Middleware['post']>): T {
         const middlewares = postMiddlewares.map((post) => ({ post }));
         return this.withMiddleware<T>(...middlewares);
     }
@@ -271,8 +293,9 @@ export class ResponseError extends Error {
 
 export class FetchError extends Error {
     override name: "FetchError" = "FetchError";
-    constructor(public cause: Error, msg?: string) {
+    constructor(cause: Error, msg?: string) {
         super(msg);
+        this.cause = cause;
 
         // restore prototype chain
         const actualProto = new.target.prototype;
@@ -280,6 +303,12 @@ export class FetchError extends Error {
             Object.setPrototypeOf(this, actualProto);
         }
     }
+}
+
+// Merged into the class to type `cause`: a class field would need `override` with lib es2022 but must not have it
+// with older libs, and Babel 7 rejects `declare cause` unless allowDeclareFields is set
+export interface FetchError {
+    cause: Error;
 }
 
 export class RequiredError extends Error {
@@ -302,14 +331,18 @@ export const COLLECTION_FORMATS = {
     pipes: "|",
 };
 
-export type FetchAPI = WindowOrWorkerGlobalScope['fetch'];
+// Node's fetch types declare RequestInit, URL and Request but not the DOM fetch global.
+// FetchAPI is a method type, so a fetch that takes only a string URL or a required
+// init still fits, as it did with typeof fetch.
+export type FetchCredentials = NonNullable<RequestInit['credentials']>;
+export type FetchAPI = { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> }['fetch'];
 
 export type Json = any;
 export type HTTPMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'HEAD';
 export type HTTPHeaders = { [key: string]: string };
 export type HTTPQuery = { [key: string]: string | number | null | boolean | Array<string | number | null | boolean> | Set<string | number | null | boolean> | HTTPQuery };
 export type HTTPBody = Json | FormData | URLSearchParams;
-export type HTTPRequestInit = { headers?: HTTPHeaders; method: HTTPMethod; credentials?: RequestCredentials; body?: HTTPBody };
+export type HTTPRequestInit = { headers?: HTTPHeaders; method: HTTPMethod; credentials?: FetchCredentials; body?: HTTPBody };
 export type ModelPropertyNaming = 'camelCase' | 'snake_case' | 'PascalCase' | 'original';
 
 export type InitOverrideFunction = (requestContext: { init: HTTPRequestInit, context: RequestOpts }) => Promise<RequestInit>
@@ -354,7 +387,7 @@ function querystringSingleKey(key: string, value: string | number | null | undef
     return `${encodeURIComponent(fullKey)}=${encodeURIComponent(String(value))}`;
 }
 
-export function exists(json: any, key: string) {
+export function exists(json: any, key: string): boolean {
     const value = json[key];
     return value !== null && value !== undefined;
 }
@@ -410,7 +443,7 @@ export function parseDateTime(value: any): Date {
     return new Date(value);
 }
 
-export function mapValues(data: any, fn: (item: any) => any) {
+export function mapValues(data: any, fn: (item: any) => any): { [key: string]: any } {
     const result: { [key: string]: any } = {};
     for (const key of Object.keys(data)) {
         result[key] = fn(data[key]);
@@ -488,90 +521,79 @@ export class VoidApiResponse {
     }
 }
 
+/**
+ * A Blob carrying the file name the server advertised, empty when it did not send one. It is a File
+ * wherever one can be built, and the bare Blob given a name otherwise. Same name and shape as the
+ * `typescript` generator's browser HttpFile.
+ */
+export type HttpFile = Blob & { readonly name: string };
+
 export class BlobApiResponse {
     constructor(public raw: Response) {}
 
     /**
-     * The body as a File named after the Content-Disposition header, so that a download keeps the
-     * name the server gave it. A File is a Blob: callers reading a Blob are unaffected, and the name
-     * is empty when the server did not send one. Runtimes without a global File (Node.js before 20)
-     * keep receiving the bare Blob.
+     * The body named after the Content-Disposition header, so that a download keeps the name the
+     * server gave it. A File is built from a native Blob; the Blob itself is named where there is no
+     * global File (Node.js before 20), where File cannot be constructed, or where the Blob is not the
+     * native one, as returned by an injected fetch implementation such as node-fetch, which a File
+     * would stringify instead of wrapping.
      */
-    async value(): Promise<File> {
+    async value(): Promise<HttpFile> {
         const blob = await this.raw.blob();
-        if (typeof File === 'undefined') {
-            return blob as File;
+        const name = parseContentDispositionFilename(this.raw.headers) ?? '';
+        if (typeof File !== 'undefined' && blob instanceof Blob) {
+            try {
+                return new File([blob], name, { type: blob.type });
+            } catch {
+                // File cannot be constructed: name the Blob itself
+            }
         }
-        return new File([blob], parseContentDispositionFilename(this.raw.headers) ?? '', { type: blob.type });
+        return Object.assign(blob, { name });
     };
 }
 
 /**
  * The file name advertised by a Content-Disposition header (RFC 6266): the RFC 5987 encoded
- * `filename*` parameter first, then the plain `filename` as a quoted-string or a token. Parameters
- * are split on `;` outside quoted-strings and matched by name case-insensitively. Any directory
- * part is dropped so that the name is safe to write to disk as is; undefined when no usable name
- * is advertised.
+ * `filename*` parameter first, falling back to the plain `filename` when it is malformed, not UTF-8
+ * or has no usable name. Any directory part is dropped; undefined when no usable name is advertised.
  */
 export function parseContentDispositionFilename(headers: Headers): string | undefined {
-    const value = headers.get('Content-Disposition');
-    if (!value) {
+    const params = parseHeaderParameters(headers.get('Content-Disposition') ?? '');
+    return basename(decodeExtValue(params.get('filename*'))) ?? basename(params.get('filename'));
+}
+
+/** The decoded RFC 5987 ext-value, or undefined when it is not UTF-8 or its percent-encoding is malformed. */
+function decodeExtValue(value: string | undefined): string | undefined {
+    const match = value === undefined ? null : /^utf-8'[^']*'(.*)$/i.exec(value);
+    try {
+        return match?.[1] !== undefined ? decodeURIComponent(match[1]) : undefined;
+    } catch {
         return undefined;
     }
-    const params = parseHeaderParameters(value);
-    const encoded = params.get('filename*');
-    if (encoded !== undefined) {
-        const extValue = /^utf-8'[^']*'(.*)$/i.exec(encoded);
-        if (extValue) {
-            try {
-                return basename(decodeURIComponent(extValue[1]));
-            } catch {
-                // malformed percent-encoding: fall through to the plain form
-            }
-        }
-    }
-    const plain = params.get('filename');
-    return plain === undefined ? undefined : basename(plain);
 }
 
 /**
- * The `name=value` parameters of a header value, split on `;` outside quoted-strings. Names are
- * lower-cased, quoted-string values are unquoted with their backslash escapes resolved, and the
- * first occurrence of a name wins.
+ * The `name=value` parameters of a header value, consumed one at a time so that a quoted-string is
+ * taken whole, `;` included. Names are lower-cased, quoted-string values are unquoted with their
+ * backslash escapes resolved, and the first occurrence of a name wins.
  */
 function parseHeaderParameters(value: string): Map<string, string> {
     const params = new Map<string, string>();
-    let start = 0;
-    let quoted = false;
-    for (let i = 0; i <= value.length; i++) {
-        const c = value[i];
-        if (i === value.length || (c === ';' && !quoted)) {
-            const part = value.slice(start, i);
-            const eq = part.indexOf('=');
-            if (eq !== -1) {
-                const name = part.slice(0, eq).trim().toLowerCase();
-                let raw = part.slice(eq + 1).trim();
-                if (raw.startsWith('"')) {
-                    raw = raw.slice(1, raw.length > 1 && raw.endsWith('"') ? -1 : undefined).replace(/\\(.)/g, '$1');
-                }
-                if (name && !params.has(name)) {
-                    params.set(name, raw);
-                }
-            }
-            start = i + 1;
-        } else if (c === '"') {
-            quoted = !quoted;
-        } else if (c === '\\' && quoted) {
-            i++;
+    const parameter = /(?:^|;)\s*([^=;]+?)\s*=\s*(?:"((?:[^"\\]|\\.)*)"?|([^;]*))/g;
+    let match: RegExpExecArray | null;
+    while ((match = parameter.exec(value)) !== null) {
+        const name = (match[1] ?? '').toLowerCase();
+        if (!params.has(name)) {
+            params.set(name, match[2] !== undefined ? match[2].replace(/\\(.)/g, '$1') : (match[3] ?? '').trim());
         }
     }
     return params;
 }
 
-/** The last path segment of a file name, or undefined when nothing usable is left. */
-function basename(name: string): string | undefined {
-    const base = name.slice(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1).trim();
-    return base === '' || base === '.' || base === '..' ? undefined : base;
+/** The last `/` or `\` separated segment of a file name, or undefined when it is not a file name. */
+function basename(name: string | undefined): string | undefined {
+    const base = name?.split(/[\\/]/).pop();
+    return !base || base === '.' || base === '..' ? undefined : base;
 }
 
 export class TextApiResponse {

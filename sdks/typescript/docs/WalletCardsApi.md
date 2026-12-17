@@ -4,20 +4,20 @@ All URIs are relative to *https://online.nsmart.rs*
 
 | Method | HTTP request | Description |
 |------------- | ------------- | -------------|
-| [**addOrConnectCard**](WalletCardsApi.md#addorconnectcard) | **POST** /publicapi/v1/rest_options/android_add_or_connect_card.php | Add or connect a transport card |
-| [**additionalOptions**](WalletCardsApi.md#additionaloptions) | **POST** /publicapi/v1/rest_options/android_additional_options.php | Additional card/ticket options |
-| [**additionalSettings**](WalletCardsApi.md#additionalsettings) | **POST** /publicapi/v1/rest_options/android_additional_settings.php | Additional settings |
-| [**prepaidCardsLog**](WalletCardsApi.md#prepaidcardslog) | **POST** /publicapi/v1/rest_options/android_prepaid_cards_log_online.php | Prepaid card online log |
+| [**addOrConnectCardDeprecated**](WalletCardsApi.md#addorconnectcarddeprecated) | **POST** /publicapi/v1/rest_options/android_add_or_connect_card.php | Deprecated — returns 404 |
+| [**additionalOptionsDeprecated**](WalletCardsApi.md#additionaloptionsdeprecated) | **POST** /publicapi/v1/rest_options/android_additional_options.php | Deprecated — returns 404 |
+| [**additionalSettingsDeprecated**](WalletCardsApi.md#additionalsettingsdeprecated) | **POST** /publicapi/v1/rest_options/android_additional_settings.php | Deprecated — returns 404 |
+| [**prepaidCardsLogDeprecated**](WalletCardsApi.md#prepaidcardslogdeprecated) | **POST** /publicapi/v1/rest_options/android_prepaid_cards_log_online.php | Deprecated — returns 404 |
 
 
 
-## addOrConnectCard
+## addOrConnectCardDeprecated
 
-> ApiStatus addOrConnectCard(action, cardUid)
+> addOrConnectCardDeprecated()
 
-Add or connect a transport card
+Deprecated — returns 404
 
-Attaches a physical NFC card or prepaid card to the user\&#39;s account.
+The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (&#x60;/publicapi/v3/api.php&#x60;). 
 
 ### Example
 
@@ -26,7 +26,7 @@ import {
   Configuration,
   WalletCardsApi,
 } from '';
-import type { AddOrConnectCardRequest } from '';
+import type { AddOrConnectCardDeprecatedRequest } from '';
 
 async function example() {
   console.log("🚀 Testing  SDK...");
@@ -36,15 +36,8 @@ async function example() {
   });
   const api = new WalletCardsApi(config);
 
-  const body = {
-    // string
-    action: action_example,
-    // string | UID of the physical card being connected. (optional)
-    cardUid: cardUid_example,
-  } satisfies AddOrConnectCardRequest;
-
   try {
-    const data = await api.addOrConnectCard(body);
+    const data = await api.addOrConnectCardDeprecated();
     console.log(data);
   } catch (error) {
     console.error(error);
@@ -57,15 +50,11 @@ example().catch(console.error);
 
 ### Parameters
 
-
-| Name | Type | Description  | Notes |
-|------------- | ------------- | ------------- | -------------|
-| **action** | `string` |  | [Defaults to `undefined`] |
-| **cardUid** | `string` | UID of the physical card being connected. | [Optional] [Defaults to `undefined`] |
+This endpoint does not need any parameter.
 
 ### Return type
 
-[**ApiStatus**](ApiStatus.md)
+`void` (Empty response body)
 
 ### Authorization
 
@@ -73,25 +62,25 @@ example().catch(console.error);
 
 ### HTTP request headers
 
-- **Content-Type**: `application/x-www-form-urlencoded`
+- **Content-Type**: Not defined
 - **Accept**: `application/json`
 
 
 ### HTTP response details
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
-| **200** | Result of the card operation |  -  |
+| **404** | Not Found |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
-## additionalOptions
+## additionalOptionsDeprecated
 
-> Array&lt;any&gt; additionalOptions(action)
+> additionalOptionsDeprecated()
 
-Additional card/ticket options
+Deprecated — returns 404
 
-Dispatcher for extra options (prepaid cards, additional settings). Observed to return &#x60;[]&#x60; for unknown &#x60;action&#x60; values. Real action verbs are embedded in the NSmart APK (card types, existing NFC/paper cards, online QR codes…). 
+The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (&#x60;/publicapi/v3/api.php&#x60;). 
 
 ### Example
 
@@ -100,7 +89,7 @@ import {
   Configuration,
   WalletCardsApi,
 } from '';
-import type { AdditionalOptionsRequest } from '';
+import type { AdditionalOptionsDeprecatedRequest } from '';
 
 async function example() {
   console.log("🚀 Testing  SDK...");
@@ -110,13 +99,8 @@ async function example() {
   });
   const api = new WalletCardsApi(config);
 
-  const body = {
-    // string | Option action verb.
-    action: action_example,
-  } satisfies AdditionalOptionsRequest;
-
   try {
-    const data = await api.additionalOptions(body);
+    const data = await api.additionalOptionsDeprecated();
     console.log(data);
   } catch (error) {
     console.error(error);
@@ -129,14 +113,11 @@ example().catch(console.error);
 
 ### Parameters
 
-
-| Name | Type | Description  | Notes |
-|------------- | ------------- | ------------- | -------------|
-| **action** | `string` | Option action verb. | [Defaults to `undefined`] |
+This endpoint does not need any parameter.
 
 ### Return type
 
-**Array<any>**
+`void` (Empty response body)
 
 ### Authorization
 
@@ -144,25 +125,25 @@ example().catch(console.error);
 
 ### HTTP request headers
 
-- **Content-Type**: `application/x-www-form-urlencoded`
+- **Content-Type**: Not defined
 - **Accept**: `application/json`
 
 
 ### HTTP response details
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
-| **200** | Options payload (array of objects) |  -  |
+| **404** | Not Found |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
-## additionalSettings
+## additionalSettingsDeprecated
 
-> Array&lt;any&gt; additionalSettings(action)
+> additionalSettingsDeprecated()
 
-Additional settings
+Deprecated — returns 404
 
-Dispatcher for additional user/operator settings. Returns &#x60;[]&#x60; for unknown actions.
+The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (&#x60;/publicapi/v3/api.php&#x60;). 
 
 ### Example
 
@@ -171,7 +152,7 @@ import {
   Configuration,
   WalletCardsApi,
 } from '';
-import type { AdditionalSettingsRequest } from '';
+import type { AdditionalSettingsDeprecatedRequest } from '';
 
 async function example() {
   console.log("🚀 Testing  SDK...");
@@ -181,13 +162,8 @@ async function example() {
   });
   const api = new WalletCardsApi(config);
 
-  const body = {
-    // string
-    action: action_example,
-  } satisfies AdditionalSettingsRequest;
-
   try {
-    const data = await api.additionalSettings(body);
+    const data = await api.additionalSettingsDeprecated();
     console.log(data);
   } catch (error) {
     console.error(error);
@@ -200,14 +176,11 @@ example().catch(console.error);
 
 ### Parameters
 
-
-| Name | Type | Description  | Notes |
-|------------- | ------------- | ------------- | -------------|
-| **action** | `string` |  | [Defaults to `undefined`] |
+This endpoint does not need any parameter.
 
 ### Return type
 
-**Array<any>**
+`void` (Empty response body)
 
 ### Authorization
 
@@ -215,25 +188,25 @@ example().catch(console.error);
 
 ### HTTP request headers
 
-- **Content-Type**: `application/x-www-form-urlencoded`
+- **Content-Type**: Not defined
 - **Accept**: `application/json`
 
 
 ### HTTP response details
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
-| **200** | Settings payload |  -  |
+| **404** | Not Found |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
-## prepaidCardsLog
+## prepaidCardsLogDeprecated
 
-> Array&lt;any&gt; prepaidCardsLog(action)
+> prepaidCardsLogDeprecated()
 
-Prepaid card online log
+Deprecated — returns 404
 
-Uploads or fetches the online log of prepaid card usage.
+The server no longer routes this path; requests get HTTP 404 with an empty JSON array body. The NSmart app uses the unified v3 endpoint (&#x60;/publicapi/v3/api.php&#x60;). 
 
 ### Example
 
@@ -242,7 +215,7 @@ import {
   Configuration,
   WalletCardsApi,
 } from '';
-import type { PrepaidCardsLogRequest } from '';
+import type { PrepaidCardsLogDeprecatedRequest } from '';
 
 async function example() {
   console.log("🚀 Testing  SDK...");
@@ -252,13 +225,8 @@ async function example() {
   });
   const api = new WalletCardsApi(config);
 
-  const body = {
-    // string
-    action: action_example,
-  } satisfies PrepaidCardsLogRequest;
-
   try {
-    const data = await api.prepaidCardsLog(body);
+    const data = await api.prepaidCardsLogDeprecated();
     console.log(data);
   } catch (error) {
     console.error(error);
@@ -271,14 +239,11 @@ example().catch(console.error);
 
 ### Parameters
 
-
-| Name | Type | Description  | Notes |
-|------------- | ------------- | ------------- | -------------|
-| **action** | `string` |  | [Defaults to `undefined`] |
+This endpoint does not need any parameter.
 
 ### Return type
 
-**Array<any>**
+`void` (Empty response body)
 
 ### Authorization
 
@@ -286,14 +251,14 @@ example().catch(console.error);
 
 ### HTTP request headers
 
-- **Content-Type**: `application/x-www-form-urlencoded`
+- **Content-Type**: Not defined
 - **Accept**: `application/json`
 
 
 ### HTTP response details
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
-| **200** | Prepaid card log entries |  -  |
+| **404** | Not Found |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 

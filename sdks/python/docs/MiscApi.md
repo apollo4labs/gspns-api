@@ -13,8 +13,8 @@ Method | HTTP request | Description
 Generic internal API dispatcher
 
 Legacy/generic dispatcher. Responds with plain text `ERROR_MISSING_PARAMETERS`
-when the `ACTION` parameter is missing. Behaviour with valid actions is unknown —
-this endpoint is used by the web front-end.
+for all observed requests (with or without the `ACTION` parameter).
+Behaviour with valid actions is unknown.
 
 
 ### Example

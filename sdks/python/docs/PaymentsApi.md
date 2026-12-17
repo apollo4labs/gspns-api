@@ -4,17 +4,17 @@ All URIs are relative to *https://online.nsmart.rs*
 
 Method | HTTP request | Description
 ------------- | ------------- | -------------
-[**allsecure_payment**](PaymentsApi.md#allsecure_payment) | **POST** /publicapi/v1/rest_options/android_allsecure.php | AllSecure payment operations
+[**allsecure_payment_deprecated**](PaymentsApi.md#allsecure_payment_deprecated) | **POST** /publicapi/v1/rest_options/android_allsecure.php | Deprecated — returns 404
 
 
-# **allsecure_payment**
-> object allsecure_payment(action)
+# **allsecure_payment_deprecated**
+> allsecure_payment_deprecated()
 
-AllSecure payment operations
+Deprecated — returns 404
 
-Payment gateway (AllSecure / Credorax) integration used for card payments,
-tokenization and validation. Class names in the APK: `AllSecureValidationApi`,
-`AllSecureFinalizeApi`, `AllSecureCheckStatusApi`.
+The server no longer routes this path; requests get HTTP 404
+with an empty JSON array body. The NSmart app uses the unified
+v3 endpoint (`/publicapi/v3/api.php`).
 
 
 ### Example
@@ -47,29 +47,23 @@ configuration.api_key['ApiKeyAuth'] = os.environ["API_KEY"]
 with jgsp_client.ApiClient(configuration) as api_client:
     # Create an instance of the API class
     api_instance = jgsp_client.PaymentsApi(api_client)
-    action = 'action_example' # str | e.g. validate, finalize, check_status
 
     try:
-        # AllSecure payment operations
-        api_response = api_instance.allsecure_payment(action)
-        print("The response of PaymentsApi->allsecure_payment:\n")
-        pprint(api_response)
+        # Deprecated — returns 404
+        api_instance.allsecure_payment_deprecated()
     except Exception as e:
-        print("Exception when calling PaymentsApi->allsecure_payment: %s\n" % e)
+        print("Exception when calling PaymentsApi->allsecure_payment_deprecated: %s\n" % e)
 ```
 
 
 
 ### Parameters
 
-
-Name | Type | Description  | Notes
-------------- | ------------- | ------------- | -------------
- **action** | **str**| e.g. validate, finalize, check_status | 
+This endpoint does not need any parameter.
 
 ### Return type
 
-**object**
+void (empty response body)
 
 ### Authorization
 
@@ -77,14 +71,14 @@ Name | Type | Description  | Notes
 
 ### HTTP request headers
 
- - **Content-Type**: application/x-www-form-urlencoded
+ - **Content-Type**: Not defined
  - **Accept**: application/json
 
 ### HTTP response details
 
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
-**200** | Payment status payload |  -  |
+**404** | Not Found |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

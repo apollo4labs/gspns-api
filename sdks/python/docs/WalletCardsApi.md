@@ -4,18 +4,21 @@ All URIs are relative to *https://online.nsmart.rs*
 
 Method | HTTP request | Description
 ------------- | ------------- | -------------
-[**add_or_connect_card**](WalletCardsApi.md#add_or_connect_card) | **POST** /publicapi/v1/rest_options/android_add_or_connect_card.php | Add or connect a transport card
-[**additional_options**](WalletCardsApi.md#additional_options) | **POST** /publicapi/v1/rest_options/android_additional_options.php | Additional card/ticket options
-[**additional_settings**](WalletCardsApi.md#additional_settings) | **POST** /publicapi/v1/rest_options/android_additional_settings.php | Additional settings
-[**prepaid_cards_log**](WalletCardsApi.md#prepaid_cards_log) | **POST** /publicapi/v1/rest_options/android_prepaid_cards_log_online.php | Prepaid card online log
+[**add_or_connect_card_deprecated**](WalletCardsApi.md#add_or_connect_card_deprecated) | **POST** /publicapi/v1/rest_options/android_add_or_connect_card.php | Deprecated — returns 404
+[**additional_options_deprecated**](WalletCardsApi.md#additional_options_deprecated) | **POST** /publicapi/v1/rest_options/android_additional_options.php | Deprecated — returns 404
+[**additional_settings_deprecated**](WalletCardsApi.md#additional_settings_deprecated) | **POST** /publicapi/v1/rest_options/android_additional_settings.php | Deprecated — returns 404
+[**prepaid_cards_log_deprecated**](WalletCardsApi.md#prepaid_cards_log_deprecated) | **POST** /publicapi/v1/rest_options/android_prepaid_cards_log_online.php | Deprecated — returns 404
 
 
-# **add_or_connect_card**
-> ApiStatus add_or_connect_card(action, card_uid=card_uid)
+# **add_or_connect_card_deprecated**
+> add_or_connect_card_deprecated()
 
-Add or connect a transport card
+Deprecated — returns 404
 
-Attaches a physical NFC card or prepaid card to the user's account.
+The server no longer routes this path; requests get HTTP 404
+with an empty JSON array body. The NSmart app uses the unified
+v3 endpoint (`/publicapi/v3/api.php`).
+
 
 ### Example
 
@@ -23,7 +26,6 @@ Attaches a physical NFC card or prepaid card to the user's account.
 
 ```python
 import jgsp_client
-from jgsp_client.models.api_status import ApiStatus
 from jgsp_client.rest import ApiException
 from pprint import pprint
 
@@ -48,31 +50,23 @@ configuration.api_key['ApiKeyAuth'] = os.environ["API_KEY"]
 with jgsp_client.ApiClient(configuration) as api_client:
     # Create an instance of the API class
     api_instance = jgsp_client.WalletCardsApi(api_client)
-    action = 'action_example' # str | 
-    card_uid = 'card_uid_example' # str | UID of the physical card being connected. (optional)
 
     try:
-        # Add or connect a transport card
-        api_response = api_instance.add_or_connect_card(action, card_uid=card_uid)
-        print("The response of WalletCardsApi->add_or_connect_card:\n")
-        pprint(api_response)
+        # Deprecated — returns 404
+        api_instance.add_or_connect_card_deprecated()
     except Exception as e:
-        print("Exception when calling WalletCardsApi->add_or_connect_card: %s\n" % e)
+        print("Exception when calling WalletCardsApi->add_or_connect_card_deprecated: %s\n" % e)
 ```
 
 
 
 ### Parameters
 
-
-Name | Type | Description  | Notes
-------------- | ------------- | ------------- | -------------
- **action** | **str**|  | 
- **card_uid** | **str**| UID of the physical card being connected. | [optional] 
+This endpoint does not need any parameter.
 
 ### Return type
 
-[**ApiStatus**](ApiStatus.md)
+void (empty response body)
 
 ### Authorization
 
@@ -80,25 +74,25 @@ Name | Type | Description  | Notes
 
 ### HTTP request headers
 
- - **Content-Type**: application/x-www-form-urlencoded
+ - **Content-Type**: Not defined
  - **Accept**: application/json
 
 ### HTTP response details
 
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
-**200** | Result of the card operation |  -  |
+**404** | Not Found |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
-# **additional_options**
-> List[object] additional_options(action)
+# **additional_options_deprecated**
+> additional_options_deprecated()
 
-Additional card/ticket options
+Deprecated — returns 404
 
-Dispatcher for extra options (prepaid cards, additional settings). Observed to
-return `[]` for unknown `action` values. Real action verbs are embedded in the
-NSmart APK (card types, existing NFC/paper cards, online QR codes…).
+The server no longer routes this path; requests get HTTP 404
+with an empty JSON array body. The NSmart app uses the unified
+v3 endpoint (`/publicapi/v3/api.php`).
 
 
 ### Example
@@ -131,29 +125,23 @@ configuration.api_key['ApiKeyAuth'] = os.environ["API_KEY"]
 with jgsp_client.ApiClient(configuration) as api_client:
     # Create an instance of the API class
     api_instance = jgsp_client.WalletCardsApi(api_client)
-    action = 'action_example' # str | Option action verb.
 
     try:
-        # Additional card/ticket options
-        api_response = api_instance.additional_options(action)
-        print("The response of WalletCardsApi->additional_options:\n")
-        pprint(api_response)
+        # Deprecated — returns 404
+        api_instance.additional_options_deprecated()
     except Exception as e:
-        print("Exception when calling WalletCardsApi->additional_options: %s\n" % e)
+        print("Exception when calling WalletCardsApi->additional_options_deprecated: %s\n" % e)
 ```
 
 
 
 ### Parameters
 
-
-Name | Type | Description  | Notes
-------------- | ------------- | ------------- | -------------
- **action** | **str**| Option action verb. | 
+This endpoint does not need any parameter.
 
 ### Return type
 
-**List[object]**
+void (empty response body)
 
 ### Authorization
 
@@ -161,23 +149,26 @@ Name | Type | Description  | Notes
 
 ### HTTP request headers
 
- - **Content-Type**: application/x-www-form-urlencoded
+ - **Content-Type**: Not defined
  - **Accept**: application/json
 
 ### HTTP response details
 
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
-**200** | Options payload (array of objects) |  -  |
+**404** | Not Found |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
-# **additional_settings**
-> List[object] additional_settings(action)
+# **additional_settings_deprecated**
+> additional_settings_deprecated()
 
-Additional settings
+Deprecated — returns 404
 
-Dispatcher for additional user/operator settings. Returns `[]` for unknown actions.
+The server no longer routes this path; requests get HTTP 404
+with an empty JSON array body. The NSmart app uses the unified
+v3 endpoint (`/publicapi/v3/api.php`).
+
 
 ### Example
 
@@ -209,29 +200,23 @@ configuration.api_key['ApiKeyAuth'] = os.environ["API_KEY"]
 with jgsp_client.ApiClient(configuration) as api_client:
     # Create an instance of the API class
     api_instance = jgsp_client.WalletCardsApi(api_client)
-    action = 'action_example' # str | 
 
     try:
-        # Additional settings
-        api_response = api_instance.additional_settings(action)
-        print("The response of WalletCardsApi->additional_settings:\n")
-        pprint(api_response)
+        # Deprecated — returns 404
+        api_instance.additional_settings_deprecated()
     except Exception as e:
-        print("Exception when calling WalletCardsApi->additional_settings: %s\n" % e)
+        print("Exception when calling WalletCardsApi->additional_settings_deprecated: %s\n" % e)
 ```
 
 
 
 ### Parameters
 
-
-Name | Type | Description  | Notes
-------------- | ------------- | ------------- | -------------
- **action** | **str**|  | 
+This endpoint does not need any parameter.
 
 ### Return type
 
-**List[object]**
+void (empty response body)
 
 ### Authorization
 
@@ -239,23 +224,26 @@ Name | Type | Description  | Notes
 
 ### HTTP request headers
 
- - **Content-Type**: application/x-www-form-urlencoded
+ - **Content-Type**: Not defined
  - **Accept**: application/json
 
 ### HTTP response details
 
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
-**200** | Settings payload |  -  |
+**404** | Not Found |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
-# **prepaid_cards_log**
-> List[object] prepaid_cards_log(action)
+# **prepaid_cards_log_deprecated**
+> prepaid_cards_log_deprecated()
 
-Prepaid card online log
+Deprecated — returns 404
 
-Uploads or fetches the online log of prepaid card usage.
+The server no longer routes this path; requests get HTTP 404
+with an empty JSON array body. The NSmart app uses the unified
+v3 endpoint (`/publicapi/v3/api.php`).
+
 
 ### Example
 
@@ -287,29 +275,23 @@ configuration.api_key['ApiKeyAuth'] = os.environ["API_KEY"]
 with jgsp_client.ApiClient(configuration) as api_client:
     # Create an instance of the API class
     api_instance = jgsp_client.WalletCardsApi(api_client)
-    action = 'action_example' # str | 
 
     try:
-        # Prepaid card online log
-        api_response = api_instance.prepaid_cards_log(action)
-        print("The response of WalletCardsApi->prepaid_cards_log:\n")
-        pprint(api_response)
+        # Deprecated — returns 404
+        api_instance.prepaid_cards_log_deprecated()
     except Exception as e:
-        print("Exception when calling WalletCardsApi->prepaid_cards_log: %s\n" % e)
+        print("Exception when calling WalletCardsApi->prepaid_cards_log_deprecated: %s\n" % e)
 ```
 
 
 
 ### Parameters
 
-
-Name | Type | Description  | Notes
-------------- | ------------- | ------------- | -------------
- **action** | **str**|  | 
+This endpoint does not need any parameter.
 
 ### Return type
 
-**List[object]**
+void (empty response body)
 
 ### Authorization
 
@@ -317,14 +299,14 @@ Name | Type | Description  | Notes
 
 ### HTTP request headers
 
- - **Content-Type**: application/x-www-form-urlencoded
+ - **Content-Type**: Not defined
  - **Accept**: application/json
 
 ### HTTP response details
 
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
-**200** | Prepaid card log entries |  -  |
+**404** | Not Found |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

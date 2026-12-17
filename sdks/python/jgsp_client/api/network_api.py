@@ -1,9 +1,9 @@
 """
     GSPNS / NSmart Public Transport API (Novi Sad)
 
-    Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * real-time vehicle positions and arrival predictions per station, * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * `announcement.php` returns `[{\"success\":false,\"code\":3}]` for an unknown   `station_uid`. For a *known* station with nothing due it returns a single   placeholder entry (`{\"just_coordinates\":\"1\", ...}`) instead of an empty array. * A vehicle without a GPS fix is reported at `lat: \"0.00000000\"`, `lng: \"0.00000000\"`   (often with an empty `garageNo`) — treat `0,0` as \"position unknown\". * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * `ibfm=TM00000` means \"all lines\"; pass a line code (e.g. `7A`) to filter. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes. 
+    Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * The old realtime endpoint (`announcement.php`) is gone (HTTP 403). * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes.  ## 2026-12 API changes  * `GET /publicapi/v1/networkextended.php` (no parameters) and `POST` with a   form or JSON `action` parameter still work. * `GET /publicapi/v1/networkextended.php?action=...` now returns `403 Forbidden`. * `/publicapi/v1/announcement/announcement.php` now returns `403 Forbidden` (endpoint removed). * The `rest_options/*` endpoints other than `android_login.php` now return `404` with body `[]`. * `/api/api.php` responds with plain text `ERROR_MISSING_PARAMETERS`. * New unified endpoint `/publicapi/v3/api.php` (POST, form-encoded body; the app also   repeats parameters in the query string) discovered in the NSmart 6.59 APK;   unauthenticated requests get `401 Unauthorized`. 
 
-    The version of the OpenAPI document: 1.2.0
+    The version of the OpenAPI document: 2.0.0
     Generated by OpenAPI Generator (https://openapi-generator.tech)
 
     Do not edit the class manually.
@@ -15,9 +15,12 @@ from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
-from pydantic import StrictStr
+from pydantic import Field, StrictInt, StrictStr
+from typing import Optional
+from typing_extensions import Annotated
 from jgsp_client.models.get_network_request import GetNetworkRequest
 from jgsp_client.models.network import Network
+from jgsp_client.models.v3_api_dispatcher200_response import V3ApiDispatcher200Response
 
 from jgsp_client.api_client import ApiClient, RequestSerialized
 from jgsp_client.api_response import ApiResponse
@@ -56,7 +59,7 @@ class NetworkApi:
     ) -> Network:
         """Get the full transport network (cities with stations)
 
-        Returns every city served by the network, each with its station IDs, \"pairs\" (line pair IDs per station), default station, coordinates and country.  **Novi Sad** is city `id: 72` with `452` stations (default station `7`).  ⚠️ The response body is ~1.2 MB and the server can corrupt/truncate it mid-stream — re-request on parse failure (see info section). 
+        Returns every city served by the network, each with its station IDs, \"pairs\" (line pair IDs per station), default station, coordinates and country.  **Novi Sad** is city `id: 72` with `454` stations (default station `7`).  ⚠️ The response body is ~1.2 MB and the server can corrupt/truncate it mid-stream — re-request on parse failure (see info section). 
 
         :param get_network_request: (required)
         :type get_network_request: GetNetworkRequest
@@ -124,7 +127,7 @@ class NetworkApi:
     ) -> ApiResponse[Network]:
         """Get the full transport network (cities with stations)
 
-        Returns every city served by the network, each with its station IDs, \"pairs\" (line pair IDs per station), default station, coordinates and country.  **Novi Sad** is city `id: 72` with `452` stations (default station `7`).  ⚠️ The response body is ~1.2 MB and the server can corrupt/truncate it mid-stream — re-request on parse failure (see info section). 
+        Returns every city served by the network, each with its station IDs, \"pairs\" (line pair IDs per station), default station, coordinates and country.  **Novi Sad** is city `id: 72` with `454` stations (default station `7`).  ⚠️ The response body is ~1.2 MB and the server can corrupt/truncate it mid-stream — re-request on parse failure (see info section). 
 
         :param get_network_request: (required)
         :type get_network_request: GetNetworkRequest
@@ -192,7 +195,7 @@ class NetworkApi:
     ) -> RESTResponseType:
         """Get the full transport network (cities with stations)
 
-        Returns every city served by the network, each with its station IDs, \"pairs\" (line pair IDs per station), default station, coordinates and country.  **Novi Sad** is city `id: 72` with `452` stations (default station `7`).  ⚠️ The response body is ~1.2 MB and the server can corrupt/truncate it mid-stream — re-request on parse failure (see info section). 
+        Returns every city served by the network, each with its station IDs, \"pairs\" (line pair IDs per station), default station, coordinates and country.  **Novi Sad** is city `id: 72` with `454` stations (default station `7`).  ⚠️ The response body is ~1.2 MB and the server can corrupt/truncate it mid-stream — re-request on parse failure (see info section). 
 
         :param get_network_request: (required)
         :type get_network_request: GetNetworkRequest
@@ -253,7 +256,7 @@ class NetworkApi:
 
         _path_params: Dict[str, str] = {}
         _query_params: List[Tuple[str, str]] = []
-        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _header_params: Dict[str, Any] = self.api_client._merge_headers(_headers)
         _form_params: List[Tuple[str, str]] = []
         _files: Dict[
             str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
@@ -270,7 +273,7 @@ class NetworkApi:
 
 
         # set the HTTP header `Accept`
-        if 'Accept' not in _header_params:
+        if not any(key.lower() == 'accept' for key in _header_params):
             _header_params['Accept'] = self.api_client.select_header_accept(
                 [
                     'application/json'
@@ -279,7 +282,7 @@ class NetworkApi:
 
         # set the HTTP header `Content-Type`
         if _content_type:
-            _header_params['Content-Type'] = _content_type
+            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
         else:
             _default_content_type = (
                 self.api_client.select_header_content_type(
@@ -289,7 +292,7 @@ class NetworkApi:
                 )
             )
             if _default_content_type is not None:
-                _header_params['Content-Type'] = _default_content_type
+                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -317,7 +320,6 @@ class NetworkApi:
     @validate_call
     def get_network_get(
         self,
-        action: StrictStr,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -331,12 +333,10 @@ class NetworkApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> Network:
-        """Get the transport network (GET variant)
+        """Get the transport network (GET variant, no parameters)
 
-        Same as POST but with the action passed as a query parameter. **Note:** as of September 2026 the server returned `403 Forbidden` for unauthenticated GET requests without the API key; with the key it works. Kept for completeness. 
+        Same as POST but without a request body. **Note:** passing a query parameter (e.g. `action=...`) makes the server return `403 Forbidden`; with no parameters it returns the full network payload. 
 
-        :param action: (required)
-        :type action: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -360,7 +360,6 @@ class NetworkApi:
         """ # noqa: E501
 
         _param = self._get_network_get_serialize(
-            action=action,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -385,7 +384,6 @@ class NetworkApi:
     @validate_call
     def get_network_get_with_http_info(
         self,
-        action: StrictStr,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -399,12 +397,10 @@ class NetworkApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[Network]:
-        """Get the transport network (GET variant)
+        """Get the transport network (GET variant, no parameters)
 
-        Same as POST but with the action passed as a query parameter. **Note:** as of September 2026 the server returned `403 Forbidden` for unauthenticated GET requests without the API key; with the key it works. Kept for completeness. 
+        Same as POST but without a request body. **Note:** passing a query parameter (e.g. `action=...`) makes the server return `403 Forbidden`; with no parameters it returns the full network payload. 
 
-        :param action: (required)
-        :type action: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -428,7 +424,6 @@ class NetworkApi:
         """ # noqa: E501
 
         _param = self._get_network_get_serialize(
-            action=action,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -453,7 +448,6 @@ class NetworkApi:
     @validate_call
     def get_network_get_without_preload_content(
         self,
-        action: StrictStr,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -467,12 +461,10 @@ class NetworkApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
-        """Get the transport network (GET variant)
+        """Get the transport network (GET variant, no parameters)
 
-        Same as POST but with the action passed as a query parameter. **Note:** as of September 2026 the server returned `403 Forbidden` for unauthenticated GET requests without the API key; with the key it works. Kept for completeness. 
+        Same as POST but without a request body. **Note:** passing a query parameter (e.g. `action=...`) makes the server return `403 Forbidden`; with no parameters it returns the full network payload. 
 
-        :param action: (required)
-        :type action: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -496,7 +488,6 @@ class NetworkApi:
         """ # noqa: E501
 
         _param = self._get_network_get_serialize(
-            action=action,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -516,7 +507,6 @@ class NetworkApi:
 
     def _get_network_get_serialize(
         self,
-        action,
         _request_auth,
         _content_type,
         _headers,
@@ -530,7 +520,7 @@ class NetworkApi:
 
         _path_params: Dict[str, str] = {}
         _query_params: List[Tuple[str, str]] = []
-        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _header_params: Dict[str, Any] = self.api_client._merge_headers(_headers)
         _form_params: List[Tuple[str, str]] = []
         _files: Dict[
             str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
@@ -539,17 +529,13 @@ class NetworkApi:
 
         # process the path parameters
         # process the query parameters
-        if action is not None:
-            
-            _query_params.append(('action', action))
-            
         # process the header parameters
         # process the form parameters
         # process the body parameter
 
 
         # set the HTTP header `Accept`
-        if 'Accept' not in _header_params:
+        if not any(key.lower() == 'accept' for key in _header_params):
             _header_params['Accept'] = self.api_client.select_header_accept(
                 [
                     'application/json'
@@ -565,6 +551,493 @@ class NetworkApi:
         return self.api_client.param_serialize(
             method='GET',
             resource_path='/publicapi/v1/networkextended.php',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def v3_api_dispatcher(
+        self,
+        action: Annotated[StrictStr, Field(description="Action verb selecting the operation.")],
+        session_id: Annotated[Optional[StrictStr], Field(description="Session identifier obtained after login (required for user-scoped actions).")] = None,
+        ibfm: Annotated[Optional[StrictStr], Field(description="Operator/company code (e.g. `TM000001`).")] = None,
+        base: Annotated[Optional[StrictStr], Field(description="Encrypted payload used by realtime actions (data_bulletin, line_route).")] = None,
+        station_id: Optional[StrictInt] = None,
+        station_uid: Optional[StrictInt] = None,
+        line_number: Optional[StrictStr] = None,
+        line_number_for_display: Optional[StrictStr] = None,
+        var_date: Optional[StrictStr] = None,
+        time: Optional[StrictStr] = None,
+        direction_id_for_display: Optional[StrictStr] = None,
+        start_station_id: Optional[StrictInt] = None,
+        station_from: Optional[StrictInt] = None,
+        station_to: Optional[StrictInt] = None,
+        version: Optional[StrictStr] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> V3ApiDispatcher200Response:
+        """Unified NSmart API dispatcher (v3)
+
+        Single endpoint used by the NSmart app (6.59+). All API calls are routed here as **POST** requests with an `application/x-www-form-urlencoded` body (the APK's Retrofit interfaces are form-encoded POSTs: `Content-Type: application/x-www-form-urlencoded` plus the static `X-Api-Authentication` key). Some manual call sites in the APK additionally repeat the same parameters in the URL query string. Recovered by decompiling the NSmart APK; not yet usable from outside because unauthenticated requests are rejected with `401 Unauthorized`. Known action verbs include: get_cities_extended, get_cities_extended_zip, get_timetable, get_timetable_for_stations, get_user_info, get_user_live_address, get_favourite_stations, get_user_credit_cards, get_news, get_surveys, get_votings, get_articles_for_sale, get_allsecure_info, get_relation_stations, get_passenger_line_json_data, get_gtfs_alerts, validate_transaction, finalize_transaction, and realtime actions (data_bulletin, line_route, route_insight) which send an encrypted `base` parameter. Some operations require an `X-API-INTEGRITY` header (App Check / Play Integrity token) in addition to the static `X-Api-Authentication` key, and some require a valid `session_id`. 
+
+        :param action: Action verb selecting the operation. (required)
+        :type action: str
+        :param session_id: Session identifier obtained after login (required for user-scoped actions).
+        :type session_id: str
+        :param ibfm: Operator/company code (e.g. `TM000001`).
+        :type ibfm: str
+        :param base: Encrypted payload used by realtime actions (data_bulletin, line_route).
+        :type base: str
+        :param station_id:
+        :type station_id: int
+        :param station_uid:
+        :type station_uid: int
+        :param line_number:
+        :type line_number: str
+        :param line_number_for_display:
+        :type line_number_for_display: str
+        :param var_date:
+        :type var_date: str
+        :param time:
+        :type time: str
+        :param direction_id_for_display:
+        :type direction_id_for_display: str
+        :param start_station_id:
+        :type start_station_id: int
+        :param station_from:
+        :type station_from: int
+        :param station_to:
+        :type station_to: int
+        :param version:
+        :type version: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._v3_api_dispatcher_serialize(
+            action=action,
+            session_id=session_id,
+            ibfm=ibfm,
+            base=base,
+            station_id=station_id,
+            station_uid=station_uid,
+            line_number=line_number,
+            line_number_for_display=line_number_for_display,
+            var_date=var_date,
+            time=time,
+            direction_id_for_display=direction_id_for_display,
+            start_station_id=start_station_id,
+            station_from=station_from,
+            station_to=station_to,
+            version=version,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '401': None,
+            '200': "V3ApiDispatcher200Response",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def v3_api_dispatcher_with_http_info(
+        self,
+        action: Annotated[StrictStr, Field(description="Action verb selecting the operation.")],
+        session_id: Annotated[Optional[StrictStr], Field(description="Session identifier obtained after login (required for user-scoped actions).")] = None,
+        ibfm: Annotated[Optional[StrictStr], Field(description="Operator/company code (e.g. `TM000001`).")] = None,
+        base: Annotated[Optional[StrictStr], Field(description="Encrypted payload used by realtime actions (data_bulletin, line_route).")] = None,
+        station_id: Optional[StrictInt] = None,
+        station_uid: Optional[StrictInt] = None,
+        line_number: Optional[StrictStr] = None,
+        line_number_for_display: Optional[StrictStr] = None,
+        var_date: Optional[StrictStr] = None,
+        time: Optional[StrictStr] = None,
+        direction_id_for_display: Optional[StrictStr] = None,
+        start_station_id: Optional[StrictInt] = None,
+        station_from: Optional[StrictInt] = None,
+        station_to: Optional[StrictInt] = None,
+        version: Optional[StrictStr] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[V3ApiDispatcher200Response]:
+        """Unified NSmart API dispatcher (v3)
+
+        Single endpoint used by the NSmart app (6.59+). All API calls are routed here as **POST** requests with an `application/x-www-form-urlencoded` body (the APK's Retrofit interfaces are form-encoded POSTs: `Content-Type: application/x-www-form-urlencoded` plus the static `X-Api-Authentication` key). Some manual call sites in the APK additionally repeat the same parameters in the URL query string. Recovered by decompiling the NSmart APK; not yet usable from outside because unauthenticated requests are rejected with `401 Unauthorized`. Known action verbs include: get_cities_extended, get_cities_extended_zip, get_timetable, get_timetable_for_stations, get_user_info, get_user_live_address, get_favourite_stations, get_user_credit_cards, get_news, get_surveys, get_votings, get_articles_for_sale, get_allsecure_info, get_relation_stations, get_passenger_line_json_data, get_gtfs_alerts, validate_transaction, finalize_transaction, and realtime actions (data_bulletin, line_route, route_insight) which send an encrypted `base` parameter. Some operations require an `X-API-INTEGRITY` header (App Check / Play Integrity token) in addition to the static `X-Api-Authentication` key, and some require a valid `session_id`. 
+
+        :param action: Action verb selecting the operation. (required)
+        :type action: str
+        :param session_id: Session identifier obtained after login (required for user-scoped actions).
+        :type session_id: str
+        :param ibfm: Operator/company code (e.g. `TM000001`).
+        :type ibfm: str
+        :param base: Encrypted payload used by realtime actions (data_bulletin, line_route).
+        :type base: str
+        :param station_id:
+        :type station_id: int
+        :param station_uid:
+        :type station_uid: int
+        :param line_number:
+        :type line_number: str
+        :param line_number_for_display:
+        :type line_number_for_display: str
+        :param var_date:
+        :type var_date: str
+        :param time:
+        :type time: str
+        :param direction_id_for_display:
+        :type direction_id_for_display: str
+        :param start_station_id:
+        :type start_station_id: int
+        :param station_from:
+        :type station_from: int
+        :param station_to:
+        :type station_to: int
+        :param version:
+        :type version: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._v3_api_dispatcher_serialize(
+            action=action,
+            session_id=session_id,
+            ibfm=ibfm,
+            base=base,
+            station_id=station_id,
+            station_uid=station_uid,
+            line_number=line_number,
+            line_number_for_display=line_number_for_display,
+            var_date=var_date,
+            time=time,
+            direction_id_for_display=direction_id_for_display,
+            start_station_id=start_station_id,
+            station_from=station_from,
+            station_to=station_to,
+            version=version,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '401': None,
+            '200': "V3ApiDispatcher200Response",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def v3_api_dispatcher_without_preload_content(
+        self,
+        action: Annotated[StrictStr, Field(description="Action verb selecting the operation.")],
+        session_id: Annotated[Optional[StrictStr], Field(description="Session identifier obtained after login (required for user-scoped actions).")] = None,
+        ibfm: Annotated[Optional[StrictStr], Field(description="Operator/company code (e.g. `TM000001`).")] = None,
+        base: Annotated[Optional[StrictStr], Field(description="Encrypted payload used by realtime actions (data_bulletin, line_route).")] = None,
+        station_id: Optional[StrictInt] = None,
+        station_uid: Optional[StrictInt] = None,
+        line_number: Optional[StrictStr] = None,
+        line_number_for_display: Optional[StrictStr] = None,
+        var_date: Optional[StrictStr] = None,
+        time: Optional[StrictStr] = None,
+        direction_id_for_display: Optional[StrictStr] = None,
+        start_station_id: Optional[StrictInt] = None,
+        station_from: Optional[StrictInt] = None,
+        station_to: Optional[StrictInt] = None,
+        version: Optional[StrictStr] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """Unified NSmart API dispatcher (v3)
+
+        Single endpoint used by the NSmart app (6.59+). All API calls are routed here as **POST** requests with an `application/x-www-form-urlencoded` body (the APK's Retrofit interfaces are form-encoded POSTs: `Content-Type: application/x-www-form-urlencoded` plus the static `X-Api-Authentication` key). Some manual call sites in the APK additionally repeat the same parameters in the URL query string. Recovered by decompiling the NSmart APK; not yet usable from outside because unauthenticated requests are rejected with `401 Unauthorized`. Known action verbs include: get_cities_extended, get_cities_extended_zip, get_timetable, get_timetable_for_stations, get_user_info, get_user_live_address, get_favourite_stations, get_user_credit_cards, get_news, get_surveys, get_votings, get_articles_for_sale, get_allsecure_info, get_relation_stations, get_passenger_line_json_data, get_gtfs_alerts, validate_transaction, finalize_transaction, and realtime actions (data_bulletin, line_route, route_insight) which send an encrypted `base` parameter. Some operations require an `X-API-INTEGRITY` header (App Check / Play Integrity token) in addition to the static `X-Api-Authentication` key, and some require a valid `session_id`. 
+
+        :param action: Action verb selecting the operation. (required)
+        :type action: str
+        :param session_id: Session identifier obtained after login (required for user-scoped actions).
+        :type session_id: str
+        :param ibfm: Operator/company code (e.g. `TM000001`).
+        :type ibfm: str
+        :param base: Encrypted payload used by realtime actions (data_bulletin, line_route).
+        :type base: str
+        :param station_id:
+        :type station_id: int
+        :param station_uid:
+        :type station_uid: int
+        :param line_number:
+        :type line_number: str
+        :param line_number_for_display:
+        :type line_number_for_display: str
+        :param var_date:
+        :type var_date: str
+        :param time:
+        :type time: str
+        :param direction_id_for_display:
+        :type direction_id_for_display: str
+        :param start_station_id:
+        :type start_station_id: int
+        :param station_from:
+        :type station_from: int
+        :param station_to:
+        :type station_to: int
+        :param version:
+        :type version: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._v3_api_dispatcher_serialize(
+            action=action,
+            session_id=session_id,
+            ibfm=ibfm,
+            base=base,
+            station_id=station_id,
+            station_uid=station_uid,
+            line_number=line_number,
+            line_number_for_display=line_number_for_display,
+            var_date=var_date,
+            time=time,
+            direction_id_for_display=direction_id_for_display,
+            start_station_id=start_station_id,
+            station_from=station_from,
+            station_to=station_to,
+            version=version,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '401': None,
+            '200': "V3ApiDispatcher200Response",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _v3_api_dispatcher_serialize(
+        self,
+        action,
+        session_id,
+        ibfm,
+        base,
+        station_id,
+        station_uid,
+        line_number,
+        line_number_for_display,
+        var_date,
+        time,
+        direction_id_for_display,
+        start_station_id,
+        station_from,
+        station_to,
+        version,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Any] = self.api_client._merge_headers(_headers)
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        # process the query parameters
+        # process the header parameters
+        # process the form parameters
+        if action is not None:
+            _form_params.append(('action', action))
+        if session_id is not None:
+            _form_params.append(('session_id', session_id))
+        if ibfm is not None:
+            _form_params.append(('ibfm', ibfm))
+        if base is not None:
+            _form_params.append(('base', base))
+        if station_id is not None:
+            _form_params.append(('station_id', station_id))
+        if station_uid is not None:
+            _form_params.append(('station_uid', station_uid))
+        if line_number is not None:
+            _form_params.append(('line_number', line_number))
+        if line_number_for_display is not None:
+            _form_params.append(('line_number_for_display', line_number_for_display))
+        if var_date is not None:
+            _form_params.append(('date', var_date))
+        if time is not None:
+            _form_params.append(('time', time))
+        if direction_id_for_display is not None:
+            _form_params.append(('direction_id_for_display', direction_id_for_display))
+        if start_station_id is not None:
+            _form_params.append(('start_station_id', start_station_id))
+        if station_from is not None:
+            _form_params.append(('station_from', station_from))
+        if station_to is not None:
+            _form_params.append(('station_to', station_to))
+        if version is not None:
+            _form_params.append(('version', version))
+        # process the body parameter
+
+
+        # set the HTTP header `Accept`
+        if not any(key.lower() == 'accept' for key in _header_params):
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json'
+                ]
+            )
+
+        # set the HTTP header `Content-Type`
+        if _content_type:
+            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
+        else:
+            _default_content_type = (
+                self.api_client.select_header_content_type(
+                    [
+                        'application/x-www-form-urlencoded'
+                    ]
+                )
+            )
+            if _default_content_type is not None:
+                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'ApiKeyAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='POST',
+            resource_path='/publicapi/v3/api.php',
             path_params=_path_params,
             query_params=_query_params,
             header_params=_header_params,

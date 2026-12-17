@@ -1,7 +1,7 @@
 
 # Line
 
-A line (one direction variant) from the network payload.  * `line_number_for_display` is the number riders know (\"1\", \"7A\") and is unique per   entry. `line_number` / `actual_line_number` are the operator\'s internal codes and can   differ from it (internal `10` is displayed as `1`, internal `41` as `10`, `101` as   `10APT`) — use the display number when talking to riders, and match on it against   `announcement.php`\'s `line_number`. * `all_stations` is every leg of the line **concatenated** (outbound, branch   variants and the return trip) — it is not a single one-way path. Return legs mostly   use their own stop IDs, so the list does not repeat IDs at the turnaround. * A few stop IDs in `all_stations` are not present in `Network.stations`; skip them. * `line_type_color_active` was `#000000` for every line when checked, so it carries   no usable line color. 
+A line (one direction variant) from the network payload.  * `line_number_for_display` is the number riders know (\"1\", \"7A\") and is unique per   entry. `line_number` / `actual_line_number` are the operator\'s internal codes and can   differ from it (internal `10` is displayed as `1`, internal `41` as `10`, `101` as   `10APT`) — use the display number when talking to riders. * `all_stations` is every leg of the line **concatenated** (outbound, branch   variants and the return trip) — it is not a single one-way path. Return legs mostly   use their own stop IDs, so the list does not repeat IDs at the turnaround. * A few stop IDs in `all_stations` are not present in `Network.stations`; skip them. * `line_type_color_active` was `#000000` for every line when checked, so it carries   no usable line color. 
 
 ## Properties
 

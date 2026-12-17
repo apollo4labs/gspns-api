@@ -4,18 +4,18 @@ All URIs are relative to *https://online.nsmart.rs*
 
 Method | HTTP request | Description
 ------------- | ------------- | -------------
-[**AddOrConnectCard**](WalletCardsAPI.md#AddOrConnectCard) | **Post** /publicapi/v1/rest_options/android_add_or_connect_card.php | Add or connect a transport card
-[**AdditionalOptions**](WalletCardsAPI.md#AdditionalOptions) | **Post** /publicapi/v1/rest_options/android_additional_options.php | Additional card/ticket options
-[**AdditionalSettings**](WalletCardsAPI.md#AdditionalSettings) | **Post** /publicapi/v1/rest_options/android_additional_settings.php | Additional settings
-[**PrepaidCardsLog**](WalletCardsAPI.md#PrepaidCardsLog) | **Post** /publicapi/v1/rest_options/android_prepaid_cards_log_online.php | Prepaid card online log
+[**AddOrConnectCardDeprecated**](WalletCardsAPI.md#AddOrConnectCardDeprecated) | **Post** /publicapi/v1/rest_options/android_add_or_connect_card.php | Deprecated — returns 404
+[**AdditionalOptionsDeprecated**](WalletCardsAPI.md#AdditionalOptionsDeprecated) | **Post** /publicapi/v1/rest_options/android_additional_options.php | Deprecated — returns 404
+[**AdditionalSettingsDeprecated**](WalletCardsAPI.md#AdditionalSettingsDeprecated) | **Post** /publicapi/v1/rest_options/android_additional_settings.php | Deprecated — returns 404
+[**PrepaidCardsLogDeprecated**](WalletCardsAPI.md#PrepaidCardsLogDeprecated) | **Post** /publicapi/v1/rest_options/android_prepaid_cards_log_online.php | Deprecated — returns 404
 
 
 
-## AddOrConnectCard
+## AddOrConnectCardDeprecated
 
-> ApiStatus AddOrConnectCard(ctx).Action(action).CardUid(cardUid).Execute()
+> AddOrConnectCardDeprecated(ctx).Execute()
 
-Add or connect a transport card
+Deprecated — returns 404
 
 
 
@@ -32,38 +32,29 @@ import (
 )
 
 func main() {
-	action := "action_example" // string | 
-	cardUid := "cardUid_example" // string | UID of the physical card being connected. (optional)
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
-	resp, r, err := apiClient.WalletCardsAPI.AddOrConnectCard(context.Background()).Action(action).CardUid(cardUid).Execute()
+	r, err := apiClient.WalletCardsAPI.AddOrConnectCardDeprecated(context.Background()).Execute()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error when calling `WalletCardsAPI.AddOrConnectCard``: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Error when calling `WalletCardsAPI.AddOrConnectCardDeprecated``: %v\n", err)
 		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
 	}
-	// response from `AddOrConnectCard`: ApiStatus
-	fmt.Fprintf(os.Stdout, "Response from `WalletCardsAPI.AddOrConnectCard`: %v\n", resp)
 }
 ```
 
 ### Path Parameters
 
-
+This endpoint does not need any parameter.
 
 ### Other Parameters
 
-Other parameters are passed through a pointer to a apiAddOrConnectCardRequest struct via the builder pattern
+Other parameters are passed through a pointer to a apiAddOrConnectCardDeprecatedRequest struct via the builder pattern
 
-
-Name | Type | Description  | Notes
-------------- | ------------- | ------------- | -------------
- **action** | **string** |  | 
- **cardUid** | **string** | UID of the physical card being connected. | 
 
 ### Return type
 
-[**ApiStatus**](ApiStatus.md)
+ (empty response body)
 
 ### Authorization
 
@@ -71,7 +62,7 @@ Name | Type | Description  | Notes
 
 ### HTTP request headers
 
-- **Content-Type**: application/x-www-form-urlencoded
+- **Content-Type**: Not defined
 - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints)
@@ -79,11 +70,11 @@ Name | Type | Description  | Notes
 [[Back to README]](../README.md)
 
 
-## AdditionalOptions
+## AdditionalOptionsDeprecated
 
-> []interface{} AdditionalOptions(ctx).Action(action).Execute()
+> AdditionalOptionsDeprecated(ctx).Execute()
 
-Additional card/ticket options
+Deprecated — returns 404
 
 
 
@@ -100,36 +91,29 @@ import (
 )
 
 func main() {
-	action := "action_example" // string | Option action verb.
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
-	resp, r, err := apiClient.WalletCardsAPI.AdditionalOptions(context.Background()).Action(action).Execute()
+	r, err := apiClient.WalletCardsAPI.AdditionalOptionsDeprecated(context.Background()).Execute()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error when calling `WalletCardsAPI.AdditionalOptions``: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Error when calling `WalletCardsAPI.AdditionalOptionsDeprecated``: %v\n", err)
 		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
 	}
-	// response from `AdditionalOptions`: []interface{}
-	fmt.Fprintf(os.Stdout, "Response from `WalletCardsAPI.AdditionalOptions`: %v\n", resp)
 }
 ```
 
 ### Path Parameters
 
-
+This endpoint does not need any parameter.
 
 ### Other Parameters
 
-Other parameters are passed through a pointer to a apiAdditionalOptionsRequest struct via the builder pattern
+Other parameters are passed through a pointer to a apiAdditionalOptionsDeprecatedRequest struct via the builder pattern
 
-
-Name | Type | Description  | Notes
-------------- | ------------- | ------------- | -------------
- **action** | **string** | Option action verb. | 
 
 ### Return type
 
-**[]interface{}**
+ (empty response body)
 
 ### Authorization
 
@@ -137,7 +121,7 @@ Name | Type | Description  | Notes
 
 ### HTTP request headers
 
-- **Content-Type**: application/x-www-form-urlencoded
+- **Content-Type**: Not defined
 - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints)
@@ -145,11 +129,11 @@ Name | Type | Description  | Notes
 [[Back to README]](../README.md)
 
 
-## AdditionalSettings
+## AdditionalSettingsDeprecated
 
-> []interface{} AdditionalSettings(ctx).Action(action).Execute()
+> AdditionalSettingsDeprecated(ctx).Execute()
 
-Additional settings
+Deprecated — returns 404
 
 
 
@@ -166,36 +150,29 @@ import (
 )
 
 func main() {
-	action := "action_example" // string | 
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
-	resp, r, err := apiClient.WalletCardsAPI.AdditionalSettings(context.Background()).Action(action).Execute()
+	r, err := apiClient.WalletCardsAPI.AdditionalSettingsDeprecated(context.Background()).Execute()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error when calling `WalletCardsAPI.AdditionalSettings``: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Error when calling `WalletCardsAPI.AdditionalSettingsDeprecated``: %v\n", err)
 		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
 	}
-	// response from `AdditionalSettings`: []interface{}
-	fmt.Fprintf(os.Stdout, "Response from `WalletCardsAPI.AdditionalSettings`: %v\n", resp)
 }
 ```
 
 ### Path Parameters
 
-
+This endpoint does not need any parameter.
 
 ### Other Parameters
 
-Other parameters are passed through a pointer to a apiAdditionalSettingsRequest struct via the builder pattern
+Other parameters are passed through a pointer to a apiAdditionalSettingsDeprecatedRequest struct via the builder pattern
 
-
-Name | Type | Description  | Notes
-------------- | ------------- | ------------- | -------------
- **action** | **string** |  | 
 
 ### Return type
 
-**[]interface{}**
+ (empty response body)
 
 ### Authorization
 
@@ -203,7 +180,7 @@ Name | Type | Description  | Notes
 
 ### HTTP request headers
 
-- **Content-Type**: application/x-www-form-urlencoded
+- **Content-Type**: Not defined
 - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints)
@@ -211,11 +188,11 @@ Name | Type | Description  | Notes
 [[Back to README]](../README.md)
 
 
-## PrepaidCardsLog
+## PrepaidCardsLogDeprecated
 
-> []interface{} PrepaidCardsLog(ctx).Action(action).Execute()
+> PrepaidCardsLogDeprecated(ctx).Execute()
 
-Prepaid card online log
+Deprecated — returns 404
 
 
 
@@ -232,36 +209,29 @@ import (
 )
 
 func main() {
-	action := "action_example" // string | 
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
-	resp, r, err := apiClient.WalletCardsAPI.PrepaidCardsLog(context.Background()).Action(action).Execute()
+	r, err := apiClient.WalletCardsAPI.PrepaidCardsLogDeprecated(context.Background()).Execute()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error when calling `WalletCardsAPI.PrepaidCardsLog``: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Error when calling `WalletCardsAPI.PrepaidCardsLogDeprecated``: %v\n", err)
 		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
 	}
-	// response from `PrepaidCardsLog`: []interface{}
-	fmt.Fprintf(os.Stdout, "Response from `WalletCardsAPI.PrepaidCardsLog`: %v\n", resp)
 }
 ```
 
 ### Path Parameters
 
-
+This endpoint does not need any parameter.
 
 ### Other Parameters
 
-Other parameters are passed through a pointer to a apiPrepaidCardsLogRequest struct via the builder pattern
+Other parameters are passed through a pointer to a apiPrepaidCardsLogDeprecatedRequest struct via the builder pattern
 
-
-Name | Type | Description  | Notes
-------------- | ------------- | ------------- | -------------
- **action** | **string** |  | 
 
 ### Return type
 
-**[]interface{}**
+ (empty response body)
 
 ### Authorization
 
@@ -269,7 +239,7 @@ Name | Type | Description  | Notes
 
 ### HTTP request headers
 
-- **Content-Type**: application/x-www-form-urlencoded
+- **Content-Type**: Not defined
 - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints)

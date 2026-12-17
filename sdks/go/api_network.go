@@ -1,9 +1,9 @@
 /*
 GSPNS / NSmart Public Transport API (Novi Sad)
 
-Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * real-time vehicle positions and arrival predictions per station, * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * `announcement.php` returns `[{\"success\":false,\"code\":3}]` for an unknown   `station_uid`. For a *known* station with nothing due it returns a single   placeholder entry (`{\"just_coordinates\":\"1\", ...}`) instead of an empty array. * A vehicle without a GPS fix is reported at `lat: \"0.00000000\"`, `lng: \"0.00000000\"`   (often with an empty `garageNo`) — treat `0,0` as \"position unknown\". * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * `ibfm=TM00000` means \"all lines\"; pass a line code (e.g. `7A`) to filter. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes. 
+Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * The old realtime endpoint (`announcement.php`) is gone (HTTP 403). * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes.  ## 2026-12 API changes  * `GET /publicapi/v1/networkextended.php` (no parameters) and `POST` with a   form or JSON `action` parameter still work. * `GET /publicapi/v1/networkextended.php?action=...` now returns `403 Forbidden`. * `/publicapi/v1/announcement/announcement.php` now returns `403 Forbidden` (endpoint removed). * The `rest_options/_*` endpoints other than `android_login.php` now return `404` with body `[]`. * `/api/api.php` responds with plain text `ERROR_MISSING_PARAMETERS`. * New unified endpoint `/publicapi/v3/api.php` (POST, form-encoded body; the app also   repeats parameters in the query string) discovered in the NSmart 6.59 APK;   unauthenticated requests get `401 Unauthorized`. 
 
-API version: 1.2.0
+API version: 2.0.0
 */
 
 // Code generated by OpenAPI Generator (https://openapi-generator.tech); DO NOT EDIT.
@@ -43,7 +43,7 @@ GetNetwork Get the full transport network (cities with stations)
 Returns every city served by the network, each with its station IDs, "pairs" (line
 pair IDs per station), default station, coordinates and country.
 
-**Novi Sad** is city `id: 72` with `452` stations (default station `7`).
+**Novi Sad** is city `id: 72` with `454` stations (default station `7`).
 
 ⚠️ The response body is ~1.2 MB and the server can corrupt/truncate it mid-stream —
 re-request on parse failure (see info section).
@@ -166,12 +166,6 @@ func (a *NetworkAPIService) GetNetworkExecute(r ApiGetNetworkRequest) (*Network,
 type ApiGetNetworkGetRequest struct {
 	ctx context.Context
 	ApiService *NetworkAPIService
-	action *string
-}
-
-func (r ApiGetNetworkGetRequest) Action(action string) ApiGetNetworkGetRequest {
-	r.action = &action
-	return r
 }
 
 func (r ApiGetNetworkGetRequest) Execute() (*Network, *http.Response, error) {
@@ -179,11 +173,12 @@ func (r ApiGetNetworkGetRequest) Execute() (*Network, *http.Response, error) {
 }
 
 /*
-GetNetworkGet Get the transport network (GET variant)
+GetNetworkGet Get the transport network (GET variant, no parameters)
 
-Same as POST but with the action passed as a query parameter.
-**Note:** as of September 2026 the server returned `403 Forbidden` for unauthenticated
-GET requests without the API key; with the key it works. Kept for completeness.
+Same as POST but without a request body.
+**Note:** passing a query parameter (e.g. `action=...`) makes the
+server return `403 Forbidden`; with no parameters it returns the
+full network payload.
 
 
  @param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
@@ -216,11 +211,7 @@ func (a *NetworkAPIService) GetNetworkGetExecute(r ApiGetNetworkGetRequest) (*Ne
 	localVarHeaderParams := make(map[string]string)
 	localVarQueryParams := url.Values{}
 	localVarFormParams := url.Values{}
-	if r.action == nil {
-		return localVarReturnValue, nil, reportError("action is required and must be specified")
-	}
 
-	parameterAddToHeaderOrQuery(localVarQueryParams, "action", r.action, "form", "")
 	// to determine the Content-Type header
 	localVarHTTPContentTypes := []string{}
 
@@ -283,6 +274,281 @@ func (a *NetworkAPIService) GetNetworkGetExecute(r ApiGetNetworkGetRequest) (*Ne
 			}
 					newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
 					newErr.model = v
+		}
+		return localVarReturnValue, localVarHTTPResponse, newErr
+	}
+
+	err = a.client.decode(&localVarReturnValue, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+	if err != nil {
+		newErr := &GenericOpenAPIError{
+			body:  localVarBody,
+			error: err.Error(),
+		}
+		return localVarReturnValue, localVarHTTPResponse, newErr
+	}
+
+	return localVarReturnValue, localVarHTTPResponse, nil
+}
+
+type ApiV3ApiDispatcherRequest struct {
+	ctx context.Context
+	ApiService *NetworkAPIService
+	action *string
+	sessionId *string
+	ibfm *string
+	base *string
+	stationId *int32
+	stationUid *int32
+	lineNumber *string
+	lineNumberForDisplay *string
+	date *string
+	time *string
+	directionIdForDisplay *string
+	startStationId *int32
+	stationFrom *int32
+	stationTo *int32
+	version *string
+}
+
+// Action verb selecting the operation.
+func (r ApiV3ApiDispatcherRequest) Action(action string) ApiV3ApiDispatcherRequest {
+	r.action = &action
+	return r
+}
+
+// Session identifier obtained after login (required for user-scoped actions).
+func (r ApiV3ApiDispatcherRequest) SessionId(sessionId string) ApiV3ApiDispatcherRequest {
+	r.sessionId = &sessionId
+	return r
+}
+
+// Operator/company code (e.g. &#x60;TM000001&#x60;).
+func (r ApiV3ApiDispatcherRequest) Ibfm(ibfm string) ApiV3ApiDispatcherRequest {
+	r.ibfm = &ibfm
+	return r
+}
+
+// Encrypted payload used by realtime actions (data_bulletin, line_route).
+func (r ApiV3ApiDispatcherRequest) Base(base string) ApiV3ApiDispatcherRequest {
+	r.base = &base
+	return r
+}
+
+func (r ApiV3ApiDispatcherRequest) StationId(stationId int32) ApiV3ApiDispatcherRequest {
+	r.stationId = &stationId
+	return r
+}
+
+func (r ApiV3ApiDispatcherRequest) StationUid(stationUid int32) ApiV3ApiDispatcherRequest {
+	r.stationUid = &stationUid
+	return r
+}
+
+func (r ApiV3ApiDispatcherRequest) LineNumber(lineNumber string) ApiV3ApiDispatcherRequest {
+	r.lineNumber = &lineNumber
+	return r
+}
+
+func (r ApiV3ApiDispatcherRequest) LineNumberForDisplay(lineNumberForDisplay string) ApiV3ApiDispatcherRequest {
+	r.lineNumberForDisplay = &lineNumberForDisplay
+	return r
+}
+
+func (r ApiV3ApiDispatcherRequest) Date(date string) ApiV3ApiDispatcherRequest {
+	r.date = &date
+	return r
+}
+
+func (r ApiV3ApiDispatcherRequest) Time(time string) ApiV3ApiDispatcherRequest {
+	r.time = &time
+	return r
+}
+
+func (r ApiV3ApiDispatcherRequest) DirectionIdForDisplay(directionIdForDisplay string) ApiV3ApiDispatcherRequest {
+	r.directionIdForDisplay = &directionIdForDisplay
+	return r
+}
+
+func (r ApiV3ApiDispatcherRequest) StartStationId(startStationId int32) ApiV3ApiDispatcherRequest {
+	r.startStationId = &startStationId
+	return r
+}
+
+func (r ApiV3ApiDispatcherRequest) StationFrom(stationFrom int32) ApiV3ApiDispatcherRequest {
+	r.stationFrom = &stationFrom
+	return r
+}
+
+func (r ApiV3ApiDispatcherRequest) StationTo(stationTo int32) ApiV3ApiDispatcherRequest {
+	r.stationTo = &stationTo
+	return r
+}
+
+func (r ApiV3ApiDispatcherRequest) Version(version string) ApiV3ApiDispatcherRequest {
+	r.version = &version
+	return r
+}
+
+func (r ApiV3ApiDispatcherRequest) Execute() (*V3ApiDispatcher200Response, *http.Response, error) {
+	return r.ApiService.V3ApiDispatcherExecute(r)
+}
+
+/*
+V3ApiDispatcher Unified NSmart API dispatcher (v3)
+
+Single endpoint used by the NSmart app (6.59+). All API calls are
+routed here as **POST** requests with an
+`application/x-www-form-urlencoded` body (the APK's Retrofit
+interfaces are form-encoded POSTs: `Content-Type:
+application/x-www-form-urlencoded` plus the static
+`X-Api-Authentication` key). Some manual call sites in the APK
+additionally repeat the same parameters in the URL query string.
+Recovered by decompiling the NSmart APK; not yet usable from
+outside because unauthenticated requests are rejected with
+`401 Unauthorized`.
+Known action verbs include: get_cities_extended,
+get_cities_extended_zip, get_timetable, get_timetable_for_stations,
+get_user_info, get_user_live_address, get_favourite_stations,
+get_user_credit_cards, get_news, get_surveys, get_votings,
+get_articles_for_sale, get_allsecure_info, get_relation_stations,
+get_passenger_line_json_data, get_gtfs_alerts,
+validate_transaction, finalize_transaction, and realtime actions
+(data_bulletin, line_route, route_insight) which send an
+encrypted `base` parameter.
+Some operations require an `X-API-INTEGRITY` header (App Check /
+Play Integrity token) in addition to the static
+`X-Api-Authentication` key, and some require a valid `session_id`.
+
+
+ @param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+ @return ApiV3ApiDispatcherRequest
+*/
+func (a *NetworkAPIService) V3ApiDispatcher(ctx context.Context) ApiV3ApiDispatcherRequest {
+	return ApiV3ApiDispatcherRequest{
+		ApiService: a,
+		ctx: ctx,
+	}
+}
+
+// Execute executes the request
+//  @return V3ApiDispatcher200Response
+func (a *NetworkAPIService) V3ApiDispatcherExecute(r ApiV3ApiDispatcherRequest) (*V3ApiDispatcher200Response, *http.Response, error) {
+	var (
+		localVarHTTPMethod   = http.MethodPost
+		localVarPostBody     interface{}
+		formFiles            []formFile
+		localVarReturnValue  *V3ApiDispatcher200Response
+	)
+
+	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "NetworkAPIService.V3ApiDispatcher")
+	if err != nil {
+		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
+	}
+
+	localVarPath := localBasePath + "/publicapi/v3/api.php"
+
+	localVarHeaderParams := make(map[string]string)
+	localVarQueryParams := url.Values{}
+	localVarFormParams := url.Values{}
+	if r.action == nil {
+		return localVarReturnValue, nil, reportError("action is required and must be specified")
+	}
+
+	// to determine the Content-Type header
+	localVarHTTPContentTypes := []string{"application/x-www-form-urlencoded"}
+
+	// set Content-Type header
+	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
+	if localVarHTTPContentType != "" {
+		localVarHeaderParams["Content-Type"] = localVarHTTPContentType
+	}
+
+	// to determine the Accept header
+	localVarHTTPHeaderAccepts := []string{"application/json"}
+
+	// set Accept header
+	localVarHTTPHeaderAccept := selectHeaderAccept(localVarHTTPHeaderAccepts)
+	if localVarHTTPHeaderAccept != "" {
+		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
+	}
+	parameterAddToHeaderOrQuery(localVarFormParams, "action", r.action, "", "")
+	if r.sessionId != nil {
+		parameterAddToHeaderOrQuery(localVarFormParams, "session_id", r.sessionId, "", "")
+	}
+	if r.ibfm != nil {
+		parameterAddToHeaderOrQuery(localVarFormParams, "ibfm", r.ibfm, "", "")
+	}
+	if r.base != nil {
+		parameterAddToHeaderOrQuery(localVarFormParams, "base", r.base, "", "")
+	}
+	if r.stationId != nil {
+		parameterAddToHeaderOrQuery(localVarFormParams, "station_id", r.stationId, "", "")
+	}
+	if r.stationUid != nil {
+		parameterAddToHeaderOrQuery(localVarFormParams, "station_uid", r.stationUid, "", "")
+	}
+	if r.lineNumber != nil {
+		parameterAddToHeaderOrQuery(localVarFormParams, "line_number", r.lineNumber, "", "")
+	}
+	if r.lineNumberForDisplay != nil {
+		parameterAddToHeaderOrQuery(localVarFormParams, "line_number_for_display", r.lineNumberForDisplay, "", "")
+	}
+	if r.date != nil {
+		parameterAddToHeaderOrQuery(localVarFormParams, "date", r.date, "", "")
+	}
+	if r.time != nil {
+		parameterAddToHeaderOrQuery(localVarFormParams, "time", r.time, "", "")
+	}
+	if r.directionIdForDisplay != nil {
+		parameterAddToHeaderOrQuery(localVarFormParams, "direction_id_for_display", r.directionIdForDisplay, "", "")
+	}
+	if r.startStationId != nil {
+		parameterAddToHeaderOrQuery(localVarFormParams, "start_station_id", r.startStationId, "", "")
+	}
+	if r.stationFrom != nil {
+		parameterAddToHeaderOrQuery(localVarFormParams, "station_from", r.stationFrom, "", "")
+	}
+	if r.stationTo != nil {
+		parameterAddToHeaderOrQuery(localVarFormParams, "station_to", r.stationTo, "", "")
+	}
+	if r.version != nil {
+		parameterAddToHeaderOrQuery(localVarFormParams, "version", r.version, "", "")
+	}
+	if r.ctx != nil {
+		// API Key Authentication
+		if auth, ok := r.ctx.Value(ContextAPIKeys).(map[string]APIKey); ok {
+			if apiKey, ok := auth["ApiKeyAuth"]; ok {
+				var key string
+				if apiKey.Prefix != "" {
+					key = apiKey.Prefix + " " + apiKey.Key
+				} else {
+					key = apiKey.Key
+				}
+				localVarHeaderParams["X-Api-Authentication"] = key
+			}
+		}
+	}
+	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
+	if err != nil {
+		return localVarReturnValue, nil, err
+	}
+
+	localVarHTTPResponse, err := a.client.callAPI(req)
+	if err != nil || localVarHTTPResponse == nil {
+		return localVarReturnValue, localVarHTTPResponse, err
+	}
+
+	localVarBody, err := io.ReadAll(localVarHTTPResponse.Body)
+	localVarHTTPResponse.Body.Close()
+	localVarHTTPResponse.Body = io.NopCloser(bytes.NewBuffer(localVarBody))
+	if err != nil {
+		return localVarReturnValue, localVarHTTPResponse, err
+	}
+
+	if localVarHTTPResponse.StatusCode >= 300 {
+		newErr := &GenericOpenAPIError{
+			body:  localVarBody,
+			error: localVarHTTPResponse.Status,
 		}
 		return localVarReturnValue, localVarHTTPResponse, newErr
 	}

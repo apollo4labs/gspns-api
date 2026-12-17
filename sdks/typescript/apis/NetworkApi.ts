@@ -2,9 +2,9 @@
 /* eslint-disable */
 /**
  * GSPNS / NSmart Public Transport API (Novi Sad)
- * Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * real-time vehicle positions and arrival predictions per station, * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * `announcement.php` returns `[{\"success\":false,\"code\":3}]` for an unknown   `station_uid`. For a *known* station with nothing due it returns a single   placeholder entry (`{\"just_coordinates\":\"1\", ...}`) instead of an empty array. * A vehicle without a GPS fix is reported at `lat: \"0.00000000\"`, `lng: \"0.00000000\"`   (often with an empty `garageNo`) — treat `0,0` as \"position unknown\". * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * `ibfm=TM00000` means \"all lines\"; pass a line code (e.g. `7A`) to filter. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes. 
+ * Unofficial documentation of the reverse-engineered API behind the GSPNS (JGSP \"Novi Sad\") public transport network — the same API used by the **NSmart** mobile app (`buslogic.nsmartapp`).  The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:  * the static transport network (cities → stations → line pairs), * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).  ## Reverse engineering provenance  * Endpoint paths, class names and the shared API key were recovered from the   NSmart 4.6 Android APK (see [FmasterofU/NSmart-RE](https://github.com/FmasterofU/NSmart-RE)). * Response schemas below were verified against the live API in September 2026. * The API key (`4670f468049bbee2260`) is compiled into the public APK as   `company_api_key` and is the same for every install — treat it as public knowledge.  ## Authentication  Every request must send the header:  ``` X-Api-Authentication: 4670f468049bbee2260 ```  All endpoints in this document include that header in their `security` requirements.  ## Notes & quirks (learned the hard way)  * The giant network payload (`networkextended.php`) is **not valid JSON when served   over a slow connection** — the server truncates / corrupts the stream mid-body   (raw control characters, null-byte runs, dropped chunks). The NSmart app   apparently tolerates this; re-request until you get a parseable body. * `networkextended.php` ignores semantically different `action` values   (`get_network`, `get_trips`, `get_schedule` return the same cities payload as   `get_cities_extended`). * The old realtime endpoint (`announcement.php`) is gone (HTTP 403). * `networkextended.php` also answers a plain `GET` with no parameters, and the payload   holds far more than `cities`: the flat `stations` and `lines` lists are what most   clients want (see the `Network` schema and `docs/data-notes.md`). * Timetables (scheduled departures) are **not** served by this API — see   `docs/timetables.md` for the official gspns.co.rs pages that carry them. * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes.  ## 2026-12 API changes  * `GET /publicapi/v1/networkextended.php` (no parameters) and `POST` with a   form or JSON `action` parameter still work. * `GET /publicapi/v1/networkextended.php?action=...` now returns `403 Forbidden`. * `/publicapi/v1/announcement/announcement.php` now returns `403 Forbidden` (endpoint removed). * The `rest_options/_*` endpoints other than `android_login.php` now return `404` with body `[]`. * `/api/api.php` responds with plain text `ERROR_MISSING_PARAMETERS`. * New unified endpoint `/publicapi/v3/api.php` (POST, form-encoded body; the app also   repeats parameters in the query string) discovered in the NSmart 6.59 APK;   unauthenticated requests get `401 Unauthorized`. 
  *
- * The version of the OpenAPI document: 1.2.0
+ * The version of the OpenAPI document: 2.0.0
  * 
  *
  * NOTE: This class is auto generated by OpenAPI Generator (https://openapi-generator.tech).
@@ -28,6 +28,11 @@ import {
     NetworkFromJSON,
     NetworkToJSON,
 } from '../models/Network';
+import {
+    type V3ApiDispatcher200Response,
+    V3ApiDispatcher200ResponseFromJSON,
+    V3ApiDispatcher200ResponseToJSON,
+} from '../models/V3ApiDispatcher200Response';
 
 export interface GetNetworkOperationRequest {
     /**
@@ -36,11 +41,67 @@ export interface GetNetworkOperationRequest {
     getNetworkRequest: GetNetworkRequest;
 }
 
-export interface GetNetworkGetRequest {
+export interface V3ApiDispatcherRequest {
+    /**
+     * Action verb selecting the operation.
+     */
+    action: string;
+    /**
+     * Session identifier obtained after login (required for user-scoped actions).
+     */
+    sessionId?: string;
+    /**
+     * Operator/company code (e.g. `TM000001`).
+     */
+    ibfm?: string;
+    /**
+     * Encrypted payload used by realtime actions (data_bulletin, line_route).
+     */
+    base?: string;
     /**
      * 
      */
-    action: string;
+    stationId?: number;
+    /**
+     * 
+     */
+    stationUid?: number;
+    /**
+     * 
+     */
+    lineNumber?: string;
+    /**
+     * 
+     */
+    lineNumberForDisplay?: string;
+    /**
+     * 
+     */
+    date?: string;
+    /**
+     * 
+     */
+    time?: string;
+    /**
+     * 
+     */
+    directionIdForDisplay?: string;
+    /**
+     * 
+     */
+    startStationId?: number;
+    /**
+     * 
+     */
+    stationFrom?: number;
+    /**
+     * 
+     */
+    stationTo?: number;
+    /**
+     * 
+     */
+    version?: string;
 }
 
 /**
@@ -82,7 +143,7 @@ export class NetworkApi extends runtime.BaseAPI {
     }
 
     /**
-     * Returns every city served by the network, each with its station IDs, \"pairs\" (line pair IDs per station), default station, coordinates and country.  **Novi Sad** is city `id: 72` with `452` stations (default station `7`).  ⚠️ The response body is ~1.2 MB and the server can corrupt/truncate it mid-stream — re-request on parse failure (see info section). 
+     * Returns every city served by the network, each with its station IDs, \"pairs\" (line pair IDs per station), default station, coordinates and country.  **Novi Sad** is city `id: 72` with `454` stations (default station `7`).  ⚠️ The response body is ~1.2 MB and the server can corrupt/truncate it mid-stream — re-request on parse failure (see info section). 
      * Get the full transport network (cities with stations)
      */
     async getNetworkRaw(requestParameters: GetNetworkOperationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Network>> {
@@ -93,7 +154,7 @@ export class NetworkApi extends runtime.BaseAPI {
     }
 
     /**
-     * Returns every city served by the network, each with its station IDs, \"pairs\" (line pair IDs per station), default station, coordinates and country.  **Novi Sad** is city `id: 72` with `452` stations (default station `7`).  ⚠️ The response body is ~1.2 MB and the server can corrupt/truncate it mid-stream — re-request on parse failure (see info section). 
+     * Returns every city served by the network, each with its station IDs, \"pairs\" (line pair IDs per station), default station, coordinates and country.  **Novi Sad** is city `id: 72` with `454` stations (default station `7`).  ⚠️ The response body is ~1.2 MB and the server can corrupt/truncate it mid-stream — re-request on parse failure (see info section). 
      * Get the full transport network (cities with stations)
      */
     async getNetwork(requestParameters: GetNetworkOperationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Network> {
@@ -104,19 +165,8 @@ export class NetworkApi extends runtime.BaseAPI {
     /**
      * Creates request options for getNetworkGet without sending the request
      */
-    async getNetworkGetRequestOpts(requestParameters: GetNetworkGetRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['action'] == null) {
-            throw new runtime.RequiredError(
-                'action',
-                'Required parameter "action" was null or undefined when calling getNetworkGet().'
-            );
-        }
-
+    async getNetworkGetRequestOpts(): Promise<runtime.RequestOpts> {
         const queryParameters: any = {};
-
-        if (requestParameters['action'] != null) {
-            queryParameters['action'] = requestParameters['action'];
-        }
 
         const headerParameters: runtime.HTTPHeaders = {};
 
@@ -136,22 +186,145 @@ export class NetworkApi extends runtime.BaseAPI {
     }
 
     /**
-     * Same as POST but with the action passed as a query parameter. **Note:** as of September 2026 the server returned `403 Forbidden` for unauthenticated GET requests without the API key; with the key it works. Kept for completeness. 
-     * Get the transport network (GET variant)
+     * Same as POST but without a request body. **Note:** passing a query parameter (e.g. `action=...`) makes the server return `403 Forbidden`; with no parameters it returns the full network payload. 
+     * Get the transport network (GET variant, no parameters)
      */
-    async getNetworkGetRaw(requestParameters: GetNetworkGetRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Network>> {
-        const requestOptions = await this.getNetworkGetRequestOpts(requestParameters);
+    async getNetworkGetRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Network>> {
+        const requestOptions = await this.getNetworkGetRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
         return new runtime.JSONApiResponse(response, (jsonValue) => NetworkFromJSON(jsonValue));
     }
 
     /**
-     * Same as POST but with the action passed as a query parameter. **Note:** as of September 2026 the server returned `403 Forbidden` for unauthenticated GET requests without the API key; with the key it works. Kept for completeness. 
-     * Get the transport network (GET variant)
+     * Same as POST but without a request body. **Note:** passing a query parameter (e.g. `action=...`) makes the server return `403 Forbidden`; with no parameters it returns the full network payload. 
+     * Get the transport network (GET variant, no parameters)
      */
-    async getNetworkGet(requestParameters: GetNetworkGetRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Network> {
-        const response = await this.getNetworkGetRaw(requestParameters, initOverrides);
+    async getNetworkGet(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Network> {
+        const response = await this.getNetworkGetRaw(initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for v3ApiDispatcher without sending the request
+     */
+    async v3ApiDispatcherRequestOpts(requestParameters: V3ApiDispatcherRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['action'] == null) {
+            throw new runtime.RequiredError(
+                'action',
+                'Required parameter "action" was null or undefined when calling v3ApiDispatcher().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["X-Api-Authentication"] = await this.configuration.apiKey("X-Api-Authentication"); // ApiKeyAuth authentication
+        }
+
+        const consumes: runtime.Consume[] = [
+            { contentType: 'application/x-www-form-urlencoded' },
+        ];
+        const canConsumeForm = runtime.canConsumeForm(consumes);
+
+        let formParams: { append(param: string, value: any): any };
+        if (canConsumeForm) {
+            formParams = new FormData();
+        } else {
+            formParams = new URLSearchParams();
+        }
+
+        if (requestParameters['action'] != null) {
+            formParams.append('action', requestParameters['action'] as any);
+        }
+
+        if (requestParameters['sessionId'] != null) {
+            formParams.append('session_id', requestParameters['sessionId'] as any);
+        }
+
+        if (requestParameters['ibfm'] != null) {
+            formParams.append('ibfm', requestParameters['ibfm'] as any);
+        }
+
+        if (requestParameters['base'] != null) {
+            formParams.append('base', requestParameters['base'] as any);
+        }
+
+        if (requestParameters['stationId'] != null) {
+            formParams.append('station_id', requestParameters['stationId'] as any);
+        }
+
+        if (requestParameters['stationUid'] != null) {
+            formParams.append('station_uid', requestParameters['stationUid'] as any);
+        }
+
+        if (requestParameters['lineNumber'] != null) {
+            formParams.append('line_number', requestParameters['lineNumber'] as any);
+        }
+
+        if (requestParameters['lineNumberForDisplay'] != null) {
+            formParams.append('line_number_for_display', requestParameters['lineNumberForDisplay'] as any);
+        }
+
+        if (requestParameters['date'] != null) {
+            formParams.append('date', requestParameters['date'] as any);
+        }
+
+        if (requestParameters['time'] != null) {
+            formParams.append('time', requestParameters['time'] as any);
+        }
+
+        if (requestParameters['directionIdForDisplay'] != null) {
+            formParams.append('direction_id_for_display', requestParameters['directionIdForDisplay'] as any);
+        }
+
+        if (requestParameters['startStationId'] != null) {
+            formParams.append('start_station_id', requestParameters['startStationId'] as any);
+        }
+
+        if (requestParameters['stationFrom'] != null) {
+            formParams.append('station_from', requestParameters['stationFrom'] as any);
+        }
+
+        if (requestParameters['stationTo'] != null) {
+            formParams.append('station_to', requestParameters['stationTo'] as any);
+        }
+
+        if (requestParameters['version'] != null) {
+            formParams.append('version', requestParameters['version'] as any);
+        }
+
+
+        let urlPath = `/publicapi/v3/api.php`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: formParams,
+        };
+    }
+
+    /**
+     * Single endpoint used by the NSmart app (6.59+). All API calls are routed here as **POST** requests with an `application/x-www-form-urlencoded` body (the APK\'s Retrofit interfaces are form-encoded POSTs: `Content-Type: application/x-www-form-urlencoded` plus the static `X-Api-Authentication` key). Some manual call sites in the APK additionally repeat the same parameters in the URL query string. Recovered by decompiling the NSmart APK; not yet usable from outside because unauthenticated requests are rejected with `401 Unauthorized`. Known action verbs include: get_cities_extended, get_cities_extended_zip, get_timetable, get_timetable_for_stations, get_user_info, get_user_live_address, get_favourite_stations, get_user_credit_cards, get_news, get_surveys, get_votings, get_articles_for_sale, get_allsecure_info, get_relation_stations, get_passenger_line_json_data, get_gtfs_alerts, validate_transaction, finalize_transaction, and realtime actions (data_bulletin, line_route, route_insight) which send an encrypted `base` parameter. Some operations require an `X-API-INTEGRITY` header (App Check / Play Integrity token) in addition to the static `X-Api-Authentication` key, and some require a valid `session_id`. 
+     * Unified NSmart API dispatcher (v3)
+     */
+    async v3ApiDispatcherRaw(requestParameters: V3ApiDispatcherRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<V3ApiDispatcher200Response>> {
+        const requestOptions = await this.v3ApiDispatcherRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => V3ApiDispatcher200ResponseFromJSON(jsonValue));
+    }
+
+    /**
+     * Single endpoint used by the NSmart app (6.59+). All API calls are routed here as **POST** requests with an `application/x-www-form-urlencoded` body (the APK\'s Retrofit interfaces are form-encoded POSTs: `Content-Type: application/x-www-form-urlencoded` plus the static `X-Api-Authentication` key). Some manual call sites in the APK additionally repeat the same parameters in the URL query string. Recovered by decompiling the NSmart APK; not yet usable from outside because unauthenticated requests are rejected with `401 Unauthorized`. Known action verbs include: get_cities_extended, get_cities_extended_zip, get_timetable, get_timetable_for_stations, get_user_info, get_user_live_address, get_favourite_stations, get_user_credit_cards, get_news, get_surveys, get_votings, get_articles_for_sale, get_allsecure_info, get_relation_stations, get_passenger_line_json_data, get_gtfs_alerts, validate_transaction, finalize_transaction, and realtime actions (data_bulletin, line_route, route_insight) which send an encrypted `base` parameter. Some operations require an `X-API-INTEGRITY` header (App Check / Play Integrity token) in addition to the static `X-Api-Authentication` key, and some require a valid `session_id`. 
+     * Unified NSmart API dispatcher (v3)
+     */
+    async v3ApiDispatcher(requestParameters: V3ApiDispatcherRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<V3ApiDispatcher200Response> {
+        const response = await this.v3ApiDispatcherRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
