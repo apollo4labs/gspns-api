@@ -10,7 +10,6 @@ info:
     The API is served by **BusLogic/NSmart** (`online.nsmart.rs`) and provides:
 
     * the static transport network (cities → stations → line pairs),
-    * real-time vehicle positions and arrival predictions per station,
     * electronic ticketing / wallet / card management endpoints (login, e-wallet, top-up…).
 
     ## Reverse engineering provenance
@@ -41,6 +40,11 @@ info:
       (`get_network`, `get_trips`, `get_schedule` return the same cities payload as
       `get_cities_extended`).
     * The old realtime endpoint (`announcement.php`) is gone (HTTP 403).
+    * `networkextended.php` also answers a plain `GET` with no parameters, and the payload
+      holds far more than `cities`: the flat `stations` and `lines` lists are what most
+      clients want (see the `Network` schema and `docs/data-notes.md`).
+    * Timetables (scheduled departures) are **not** served by this API — see
+      `docs/timetables.md` for the official gspns.co.rs pages that carry them.
     * Serbian text is `UTF-8`; strings may come back with JS-style unicode escapes.
 
     ## 2026-12 API changes
@@ -115,14 +119,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required: [cities]
-                properties:
-                  cities:
-                    type: array
-                    description: All cities in the network
-                    items:
-                      $ref: "#/components/schemas/City"
+                $ref: "#/components/schemas/Network"
               example:
                 cities:
                   - id: 72
@@ -544,6 +541,172 @@ components:
             - type: number
             - type: string
           example: 19.8335496
+    Network:
+      type: object
+      description: |
+        Payload of `networkextended.php`. Besides `cities`, it carries the flat station and
+        line lists (about 1000 stations and 100 lines for Novi Sad and its suburbs at the
+        time of writing).
+      required: [cities, stations, lines]
+      properties:
+        cities:
+          type: array
+          description: All cities in the network
+          items:
+            $ref: "#/components/schemas/City"
+        stations:
+          type: array
+          description: Every station of every city, with its lines.
+          items:
+            $ref: "#/components/schemas/Station"
+        lines:
+          type: array
+          description: Every line, one entry per direction variant.
+          items:
+            $ref: "#/components/schemas/Line"
+        bike_sharing:
+          type: object
+          description: Bike-sharing pylons; the list is empty for Novi Sad.
+          properties:
+            pylons:
+              type: array
+              items:
+                type: object
+        smart_parking:
+          type: object
+          description: Smart-parking sensors; the list is empty for Novi Sad.
+          properties:
+            parking_sensors:
+              type: array
+              items:
+                type: object
+    Station:
+      type: object
+      description: A station (stop) from the network payload.
+      required: [id, name, coordinates, city_id, city_name, lines_for_station]
+      properties:
+        id:
+          type: integer
+          description: Station ID — the value used in `Line.all_stations`.
+          example: 6801
+        name:
+          type: string
+          example: Agrovojvodina
+        station_id:
+          type: string
+          description: Operator's own station code (not the numeric `id`).
+          example: "0125PB"
+        slugs:
+          type: string
+        city_id:
+          type: integer
+          example: 72
+        city_name:
+          type: string
+          example: Novi Sad
+        coordinates:
+          type: object
+          description: Position. Unlike `City.coordinates`, the values are **strings** here.
+          required: [latitude, longitude]
+          properties:
+            latitude:
+              type: string
+              example: "45.3141430070"
+            longitude:
+              type: string
+              example: "19.8293094486"
+        pairs:
+          type: array
+          description: Line-pair IDs serving the station (may contain repeats).
+          items:
+            type: integer
+        importance_order:
+          type: integer
+        train_station:
+          type: boolean
+        lines_for_station:
+          type: array
+          description: Display numbers of the lines that stop here.
+          items:
+            type: string
+          example: ["35", "35ČL", "35L"]
+        lines_for_station_additional_data:
+          type: array
+          items:
+            type: object
+            properties:
+              line_number_for_display:
+                type: string
+                example: "35"
+              vehicle_group:
+                type: string
+                example: "0"
+              line_type:
+                type: string
+                description: Line class — `1`, `2` or `3` (see `Line.line_type`).
+                example: "2"
+              line_type_color_active:
+                type: string
+                example: "#000000"
+              line_type_color_inactive:
+                type: string
+                example: "#000000"
+    Line:
+      type: object
+      description: |
+        A line (one direction variant) from the network payload.
+
+        * `line_number_for_display` is the number riders know ("1", "7A") and is unique per
+          entry. `line_number` / `actual_line_number` are the operator's internal codes and can
+          differ from it (internal `10` is displayed as `1`, internal `41` as `10`, `101` as
+          `10APT`) — use the display number when talking to riders.
+        * `all_stations` is every leg of the line **concatenated** (outbound, branch
+          variants and the return trip) — it is not a single one-way path. Return legs mostly
+          use their own stop IDs, so the list does not repeat IDs at the turnaround.
+        * A few stop IDs in `all_stations` are not present in `Network.stations`; skip them.
+        * `line_type_color_active` was `#000000` for every line when checked, so it carries
+          no usable line color.
+      required: [id, line_number, line_number_for_display, line_title, all_stations]
+      properties:
+        id:
+          type: string
+          example: "21432"
+        line_number:
+          type: string
+          description: Internal line code.
+          example: "10"
+        line_number_for_display:
+          type: string
+          description: Rider-facing line number.
+          example: "1"
+        actual_line_number:
+          type: string
+          example: "10"
+        line_title:
+          type: string
+          example: "KLISA - CENTAR - LIMAN 1"
+        line_title_for_display:
+          type: string
+        direction_id_for_display:
+          type: string
+          enum: ["A", "B"]
+        price_variation_id:
+          type: string
+        line_type:
+          type: string
+          description: Line class (`1`, `2` or `3`).
+          example: "1"
+        line_type_color_active:
+          type: string
+          example: "#000000"
+        line_type_color_inactive:
+          type: string
+          example: "#000000"
+        all_stations:
+          type: array
+          description: Station IDs (as strings) in travel order, all legs concatenated.
+          items:
+            type: string
     ApiStatus:
       type: object
       description: Generic dispatcher status envelope.
@@ -564,12 +727,7 @@ components:
       content:
         application/json:
           schema:
-            type: object
-            properties:
-              cities:
-                type: array
-                items:
-                  $ref: "#/components/schemas/City"
+            $ref: "#/components/schemas/Network"
     Forbidden:
       description: Missing/invalid API key or unauthenticated request
       content:
