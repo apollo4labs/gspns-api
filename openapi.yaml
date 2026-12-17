@@ -459,6 +459,7 @@ paths:
               schema:
                 oneOf:
                   - type: array
+                    items: {}
                   - type: object
 components:
   securitySchemes:
